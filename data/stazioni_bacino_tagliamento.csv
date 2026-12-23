@@ -1,0 +1,332 @@
+id,nome,lat,lon,alt_m,portata,idrometro,pluviometro
+241,Cellina Prescudin idro,46.2038,12.5145,425.0,True,True,False
+35,Cividale idro,46.0912,13.4302,123.0,True,True,False
+589,Foce Isonzo,45.7617,13.4963,0.0,True,True,False
+66,Gorizia idro,45.9563,13.6143,160.0,True,True,False
+239,Latisana 2 ss14 idro,45.7703,12.9969,15.0,True,True,False
+86,Manzano,45.9916,13.3909,60.0,True,True,True
+90,Moggio Udinese,46.3997,13.1862,310.0,True,True,True
+104,Palazzolo dello Stella,45.8032,13.0741,5.0,True,True,False
+106,Panigai,45.8294,12.6756,8.0,True,True,False
+132,Pordenone Noncello,45.9518,12.659,30.0,True,True,False
+165,Savogna d'Isonzo,45.9005,13.5685,40.0,True,True,False
+513,Scolmatore Corno Tag.,46.144,13.0245,146.0,True,True,False
+172,Stalis,45.8509,12.862,15.0,True,True,False
+572,Tarvisio Cave,46.4613,13.5735,921.0,True,True,True
+571,Tarvisio Coccau,46.528,13.6382,666.0,True,True,True
+526,Venzone Tagliamento,46.3353,13.1348,237.0,True,True,True
+5,Arba,46.1426,12.8083,199.0,False,True,True
+597,Ariis Idro,45.872,13.0839,13.0,False,True,False
+6,Arzenutto,46.0166,12.8705,71.0,False,True,True
+7,Attimis,46.1883,13.3058,197.0,False,True,False
+9,Azzida,46.1184,13.4947,165.0,False,True,True
+11,Barcis invaso,46.1879,12.5752,405.0,False,True,False
+12,Basaldella,46.0281,13.2079,83.0,False,True,False
+583,Bevazzana,45.6715,13.0685,0.0,False,True,False
+18,Caltea,46.1526,12.5397,833.0,False,True,False
+20,Caprizzi,46.3732,12.7794,510.0,False,True,False
+24,Cave del Predil Idro,46.4422,13.5706,900.0,False,True,False
+25,Cedarchis,46.4564,13.0359,402.0,False,True,True
+27,Cellina Vajont,46.148,12.6816,263.0,False,True,False
+29,Cerneglons,46.0558,13.318,91.0,False,True,True
+30,Cerneglons T.Torre,46.0425,13.3105,92.0,False,True,False
+557,Chiarisacco,45.8385,13.2172,10.0,False,True,False
+573,Chiarisacco F. Corno,45.8339,13.2147,10.0,False,True,False
+32,Chiusaforte,46.4047,13.3175,400.0,False,True,True
+34,Cimolais,46.2856,12.4408,650.0,False,True,True
+592,Clauzetto frana,46.2213,12.9023,275.0,False,True,False
+38,Cleulis,46.5677,13.0054,812.0,False,True,True
+39,Codroipo,45.9566,12.9926,39.0,False,True,False
+619,Colle,46.1569,12.8228,229.0,False,True,False
+45,Colugna,46.0927,13.1926,141.0,False,True,False
+46,Comeglians,46.5057,12.8646,520.0,False,True,True
+612,Comeglians (new),46.517,12.8649,520.0,False,True,True
+643,Corno Casali Godia,45.9969,13.4352,77.0,False,True,True
+49,Corno di Rosazzo,46.0158,13.4456,100.0,False,True,False
+50,Coseano,46.0851,13.0261,113.0,False,True,False
+16,Cà Selva invaso,46.2585,12.7007,498.0,False,True,True
+17,Cà Zul invaso,46.2922,12.7161,600.0,False,True,True
+51,Dignano,46.0847,12.9303,112.0,False,True,False
+53,Dogna,46.4425,13.3126,424.0,False,True,False
+55,Faedis T. Grivò,46.1481,13.345,159.0,False,True,False
+58,Fiaschetti,45.9853,12.4833,30.0,False,True,False
+59,Forcate,45.9984,12.5887,40.0,False,True,True
+529,Forni di sopra idro,46.4059,12.5867,838.0,False,True,False
+587,Gorgazzo Idro,46.0387,12.4966,50.0,False,True,False
+595,Gorizia T. Corno,45.9528,13.6339,90.0,False,True,False
+67,Gradisca,45.8861,13.5044,37.0,False,True,False
+68,Grado Marea,45.6831,13.3834,2.0,False,True,True
+540,Invillino F. Tagliamento,46.4041,12.9297,358.0,False,True,False
+634,Isonzo Gorizia Confine,45.9714,13.6261,52.0,False,True,False
+71,La Baita Idro,45.9467,13.5111,56.0,False,True,False
+240,Latisana 1 idro,45.7721,12.9961,11.0,False,True,False
+75,Lesis (ex Claut),46.2721,12.5446,620.0,False,True,True
+76,Lestizza,45.9511,13.1353,45.0,False,True,True
+77,Lignano marea,45.6977,13.1435,2.0,False,True,False
+79,Madrisio,45.8608,12.9752,14.0,False,True,False
+81,Malborghetto F. Fella,46.5058,13.4403,733.0,False,True,True
+85,Maniago,46.1739,12.7187,283.0,False,True,True
+87,Marano Lagunare,45.762,13.1668,2.0,False,True,False
+88,Mariano del Friuli (IDRO),45.9211,13.4561,35.0,False,True,False
+630,Medea F.Judrio,45.9173,13.4119,30.0,False,True,False
+89,Meduno,46.2179,12.7729,255.0,False,True,True
+618,Mobile sperimentale (Palmanova),45.9122,13.3369,42.0,False,True,True
+91,Molmentet,46.1898,13.2667,193.0,False,True,False
+92,Monfalcone,45.7803,13.5496,3.0,False,True,False
+96,Mure,45.8403,12.8052,8.0,False,True,True
+97,Muscoli,45.8358,13.3404,5.0,False,True,False
+98,Musi (nivometrica),46.3072,13.2727,523.0,False,True,True
+99,Muzzana Rio Revonchio,45.8182,13.1295,6.0,False,True,False
+100,Oblino,45.9539,13.5197,57.0,False,True,False
+596,Ovaro Muina,46.4598,12.8717,460.0,False,True,True
+112,Pentina,46.1872,12.5377,410.0,False,True,False
+114,Pescincanna,45.9428,12.7494,26.0,False,True,False
+115,Pieris,45.8056,13.4295,16.0,False,True,False
+117,Pocenia,45.8363,13.0863,9.0,False,True,False
+119,Ponte Avons,46.3912,13.0133,310.0,False,True,False
+120,Ponte Delizia,45.9651,12.9011,57.0,False,True,True
+123,Ponte Lovea,46.4732,13.0748,471.0,False,True,False
+124,Ponte Sambo,46.267,13.3292,389.0,False,True,True
+118,Ponte armistizio,46.2115,12.9563,300.0,False,True,False
+121,Ponte della Muda,45.9461,12.4393,56.0,False,True,False
+579,Ponte di Corva sul fiume Meduna,45.9168,12.6602,6.0,False,True,False
+122,Ponte di Nimis,46.1892,13.2513,187.0,False,True,False
+125,Ponte di Versa,45.8979,13.422,23.0,False,True,False
+126,Pontebba Idro Fella,46.5091,13.3256,560.0,False,True,False
+128,Pontebba T. Pontebbana,46.5106,13.3002,589.0,False,True,False
+130,Pordenone Meduna,45.946,12.6992,23.0,False,True,False
+626,Porto Nogaro Marea,45.8001,13.2282,2.0,False,True,False
+134,Pradis T. Aupa,46.423,13.2013,367.0,False,True,False
+135,Pramollo,46.5298,13.3035,900.0,False,True,True
+137,Prata di Pordenone F. Meduna,45.8985,12.6036,20.0,False,True,False
+138,Prata di Sopra,45.9034,12.6025,19.0,False,True,False
+139,Prato Carnico,46.5188,12.8057,674.0,False,True,True
+140,Prato Carnico Agazzo,46.5199,12.8114,673.0,False,True,True
+141,Prepotto,46.0483,13.49,105.0,False,True,True
+144,Pulfero,46.1733,13.4831,184.0,False,True,True
+524,Ravedis invaso,46.1719,12.6564,343.0,False,True,True
+628,Resia idro,46.3658,13.3233,0.0,False,True,False
+147,Resiutta,46.3889,13.2212,316.0,False,True,True
+633,SGRI Porto Buso,45.7074,13.2481,0.0,False,True,False
+543,Sacile,45.9509,12.5022,23.0,False,True,True
+155,San Cassiano,45.8768,12.5351,20.0,False,True,False
+156,San Francesco idro,46.3134,12.934,389.0,False,True,False
+154,Sant'Andrat del Cormor,45.9144,13.162,25.0,False,True,True
+168,Selvis,46.0695,13.3337,110.0,False,True,False
+169,Settimana Briglia,46.2826,12.5004,608.0,False,True,False
+171,Squarzare,45.8439,12.6177,13.0,False,True,True
+593,Tamai test Sommer,46.5014,12.9318,1700.0,False,True,True
+550,Tarcento Idro,46.2171,13.2233,230.0,False,True,True
+588,Tarcento Meteo,46.2165,13.2243,230.0,False,True,True
+174,Tarvisio,46.5043,13.5939,701.0,False,True,True
+175,Tavagnacco,46.1284,13.2049,140.0,False,True,False
+176,Terme di Arta,46.4771,13.0183,445.0,False,True,False
+177,Tesis T. Colvera,46.1251,12.789,181.0,False,True,False
+179,Tolmezzo Idro,46.4097,13.0053,330.0,False,True,False
+181,Torreano T. Chiarò,46.1255,13.43,174.0,False,True,True
+182,Torrente Alba,46.1954,12.6037,396.0,False,True,False
+185,Tramonti invaso,46.2407,12.7501,318.0,False,True,True
+186,Travesio,46.1966,12.8714,218.0,False,True,False
+187,Tremeacque Livenza,45.8284,12.5686,11.0,False,True,False
+188,Tremeacque Meduna,45.8282,12.5703,10.0,False,True,False
+192,Turriaco,45.8165,13.4313,0.0,False,True,False
+195,Ugovizza Uque,46.5103,13.4718,771.0,False,True,False
+196,Vacile,46.1445,12.8877,148.0,False,True,True
+199,Villa Santina T. Degano,46.4113,12.9068,375.0,False,True,True
+200,Villesse,45.8512,13.42,15.0,False,True,False
+201,Villotta di Chions,45.8551,12.7575,14.0,False,True,True
+202,Villuzza,46.1814,12.9581,240.0,False,True,False
+203,Viscone,45.9252,13.3789,36.0,False,True,False
+631,Visinale F.Judrio,45.9778,13.4484,63.0,False,True,False
+204,Visinale di Sopra,45.9029,12.6144,18.0,False,True,False
+622,Volta di Latisana,45.7228,13.0267,4.0,False,True,False
+205,Zavattina T. Cormor,45.8337,13.1599,9.0,False,True,True
+207,Zompitta idro,46.1638,13.2573,155.0,False,True,False
+209,Zuiano,45.874,12.7131,9.0,False,True,True
+1,Adegliacco,46.1152,13.229,139.0,False,False,True
+2,Alesso,46.3092,13.0556,198.0,False,False,True
+3,Alnicco,46.1179,13.1659,186.0,False,False,True
+627,Amaro,46.3715,13.0712,270.0,False,False,True
+598,Ampezzo,46.4143,12.8043,0.0,False,False,True
+4,Andreis,46.1988,12.6119,455.0,False,False,True
+564,Ariis,45.8717,13.0836,13.0,False,False,True
+580,Attimis B.go Faris,46.1731,13.3179,0.0,False,False,True
+8,Aviano,46.0646,12.6034,150.0,False,False,True
+599,Avosacco,46.4751,13.0176,0.0,False,False,True
+565,Baldass,46.2434,12.5727,1817.0,False,False,True
+10,Barcis,46.1928,12.5636,410.0,False,False,True
+13,Basaldella di Vivaro,46.0883,12.7906,140.0,False,False,True
+14,Bevorchians,46.4859,13.1891,744.0,False,False,True
+217,Bicinicco,45.9288,13.2401,33.0,False,False,True
+546,Bivacco Bianchi,46.4567,13.2486,1685.0,False,False,True
+553,Brugnera,45.9179,12.545,22.0,False,False,True
+234,Buttrio,46.0044,13.356,77.0,False,False,True
+226,Ca' Vescovo,45.7699,13.3112,0.0,False,False,True
+225,Camino,45.9194,12.9374,30.0,False,False,True
+19,Campone,46.2595,12.8314,430.0,False,False,True
+514,Candaglia,46.0641,12.4431,1258.0,False,False,True
+600,Canebola,46.1815,13.3932,0.0,False,False,True
+238,Caneva,45.9849,12.4659,82.0,False,False,True
+210,Capriva,45.9581,13.5124,85.0,False,False,True
+534,Casera Pieltinis,46.4841,12.723,1742.0,False,False,True
+566,Casera Podestine,46.2975,12.6018,1015.0,False,False,True
+21,Casera Pradut,46.2569,12.5639,1425.0,False,False,True
+22,Casera Zoufplan bassa,46.5577,12.9834,1671.0,False,False,True
+547,Casera del Mestri,46.4815,13.1406,1515.0,False,False,True
+23,Cason di Lanza,46.5679,13.1687,1554.0,False,False,True
+615,Cavasso Nuovo,46.1944,12.7753,0.0,False,False,True
+219,Cave del Predil,46.4371,13.5678,914.0,False,False,True
+520,Cazzaso,46.4307,12.9967,670.0,False,False,True
+28,Cellino,46.2464,12.4712,508.0,False,False,True
+211,Cervignano,45.8494,13.337,8.0,False,False,True
+535,Chiansaveit,46.4518,12.6265,1710.0,False,False,True
+222,Chievolis,46.2546,12.7341,345.0,False,False,True
+31,Chiout,46.4521,13.372,804.0,False,False,True
+33,Cilia,46.2258,12.7951,555.0,False,False,True
+563,Cividale S+M,46.0804,13.42,127.0,False,False,True
+36,Cividale T. P.,46.0967,13.4182,130.0,False,False,True
+522,Claut tre pini,46.2635,12.5003,563.0,False,False,True
+37,Clauzetto,46.2299,12.918,562.0,False,False,True
+581,Clodig,46.1557,13.5924,0.0,False,False,True
+556,Codroipo S+M,45.9524,13.0028,37.0,False,False,True
+41,Collalto borgo di sotto,46.1921,13.2034,192.0,False,False,True
+42,Collina,46.5856,12.839,1276.0,False,False,True
+44,Colloredo M. A.,46.1669,13.1461,190.0,False,False,True
+43,Colloredo di Prato,46.0572,13.1396,102.0,False,False,True
+47,Cordenons,46.0092,12.7004,73.0,False,False,True
+532,Coritis,46.3474,13.3929,641.0,False,False,True
+48,Cormons,45.9768,13.4534,84.0,False,False,True
+233,Cormons Monte,45.9611,13.4784,60.0,False,False,True
+52,Doberdò,45.843,13.5472,134.0,False,False,True
+235,Dolegnano,45.9916,13.4122,77.0,False,False,True
+549,Enemonzo,46.4104,12.8625,438.0,False,False,True
+54,Erto e Casso,46.2778,12.3707,851.0,False,False,True
+601,Faedis,46.1315,13.3527,0.0,False,False,True
+56,Fagagna,46.1143,13.0982,202.0,False,False,True
+569,Fagagna S+M,46.1017,13.0739,148.0,False,False,True
+57,Farra d'Isonzo,45.9083,13.5343,57.0,False,False,True
+237,Fogliano Redipuglia,45.8669,13.4755,18.0,False,False,True
+60,Forcella Savalons,46.3498,12.486,1943.0,False,False,True
+228,Fornace Lucinico,45.9468,13.5658,90.0,False,False,True
+61,Forni Avoltri,46.5867,12.7738,888.0,False,False,True
+530,Forni di sopra,46.4098,12.5938,922.0,False,False,True
+62,Forni di sotto,46.3929,12.7148,660.0,False,False,True
+561,Fossalon,45.7148,13.4588,0.0,False,False,True
+562,Gemona S+M,46.2613,13.1221,184.0,False,False,True
+64,Gemona del Friuli,46.2788,13.1412,307.0,False,False,True
+584,Gorgazzo,46.0369,12.4966,50.0,False,False,True
+218,Gorgo,45.736,13.0214,5.0,False,False,True
+585,Gorizia ARPA,45.9304,13.6284,70.0,False,False,True
+594,Gorizia Consorzio di Bonifica,45.9339,13.5965,46.0,False,False,True
+65,Gorizia aeroporto,45.9104,13.5955,68.0,False,False,True
+554,Gradisca S+M,45.8898,13.4818,29.0,False,False,True
+548,Gran Monte,46.2906,13.3507,1422.0,False,False,True
+70,Grions,46.0475,12.9817,95.0,False,False,True
+72,La Baita Meteo,45.9468,13.5125,50.0,False,False,True
+637,Laghi d'Olbe,46.5942,12.6877,2160.0,False,False,True
+74,Latisana 1,45.7729,12.9968,11.0,False,False,True
+216,Lauzacco,45.9819,13.2725,60.0,False,False,True
+78,Lignano Sabbiadoro,45.6866,13.1212,15.0,False,False,True
+541,Livinal Lunc,46.3743,13.4703,1837.0,False,False,True
+80,Magnano in Riviera,46.2284,13.1615,184.0,False,False,True
+82,Malga Acomizza,46.548,13.5156,1720.0,False,False,True
+536,Malga Chiampiuz,46.3529,12.6775,1710.0,False,False,True
+83,Malga Cjariguart,46.3602,13.1877,1666.0,False,False,True
+84,Malga Plotta,46.5949,12.8996,1983.0,False,False,True
+537,Malga Rest,46.3485,12.7984,1520.0,False,False,True
+523,Malga Valine,46.2365,12.6756,1346.0,False,False,True
+515,Malghe Mersino,46.2124,13.5242,1478.0,False,False,True
+232,Mariano del Friuli,45.9066,13.4531,27.0,False,False,True
+93,Monfalcone pluvio,45.7965,13.5115,4.0,False,False,True
+527,Monte Lussari,46.4821,13.5202,1760.0,False,False,True
+94,Monte Prat,46.2414,12.993,750.0,False,False,True
+516,Montemaggiore,46.1945,13.5328,1085.0,False,False,True
+221,Musi,46.3127,13.2747,600.0,False,False,True
+229,Nimis Ramandolo,46.2191,13.2632,279.0,False,False,True
+101,Orzano,46.0618,13.3579,106.0,False,False,True
+603,Oseacco,46.3636,13.3132,476.0,False,False,True
+102,Osoppo,46.2364,13.0715,172.0,False,False,True
+103,Pala Barzana,46.196,12.6592,845.0,False,False,True
+560,Palazzolo S+M,45.8057,13.0526,5.0,False,False,True
+517,Palmanova,45.9112,13.3331,42.0,False,False,True
+105,Paluzza,46.528,13.0122,576.0,False,False,True
+107,Pantianicco,46.0142,13.0393,75.0,False,False,True
+638,Passo Geu,46.5497,12.7372,1945.0,False,False,True
+108,Passo Pramollo,46.5599,13.2752,1530.0,False,False,True
+109,Passo Predil,46.4192,13.5739,1148.0,False,False,True
+604,Passo della Mauria,46.454,12.5145,0.0,False,False,True
+110,Paularo,46.5261,13.1212,690.0,False,False,True
+111,Pavia di Udine,45.9926,13.2959,65.0,False,False,True
+113,Pesariis,46.5218,12.7751,710.0,False,False,True
+505,Piancavallo,46.1149,12.5243,1275.0,False,False,True
+623,Piancavallo CAE,46.1149,12.5243,1275.0,False,False,True
+528,Pietratagliata,46.4825,13.2998,512.0,False,False,True
+607,Pinzano,46.1811,12.9508,0.0,False,False,True
+116,Platischis,46.2428,13.3781,657.0,False,False,True
+620,Pocenia Meteo,45.8331,13.1133,7.0,False,False,True
+608,Poffabro,46.215,12.7076,0.0,False,False,True
+127,Pontebba T. P.,46.5061,13.3076,560.0,False,False,True
+129,Porcia,45.9219,12.6142,19.0,False,False,True
+629,Pordenone Comina,45.9869,12.6539,23.0,False,False,True
+567,Pordenone S+M,45.9869,12.6539,23.0,False,False,True
+131,Pordenone meteo,45.9587,12.6496,23.0,False,False,True
+133,Povoletto,46.1229,13.3093,131.0,False,False,True
+215,Pradamano,46.0442,13.3029,91.0,False,False,True
+136,Pramosio,46.5872,13.0295,1522.0,False,False,True
+236,Premariacco Ipplis,46.0381,13.4242,127.0,False,False,True
+142,Prescudin,46.1927,12.4892,540.0,False,False,True
+145,Ravascletto,46.5195,12.9174,940.0,False,False,True
+146,Resia,46.3759,13.2957,460.0,False,False,True
+149,Rifugio Maniago,46.3215,12.3944,1717.0,False,False,True
+151,Rifugio Pordenone,46.3789,12.4895,1173.0,False,False,True
+538,Rifugio Pussa,46.3459,12.5904,925.0,False,False,True
+152,Rifugio Tamai - Zoncolan,46.5015,12.9316,1700.0,False,False,True
+586,Rigolato,46.5546,12.8539,746.0,False,False,True
+642,Rilocabile PNRR,45.9126,13.3329,42.0,False,False,True
+224,Rivis,46.009,12.9456,69.0,False,False,True
+621,Rivolto,45.9536,13.0211,51.0,False,False,True
+153,Ruda,45.832,13.404,9.0,False,False,True
+632,Sacile Pluvio,45.9511,12.5007,0.0,False,False,True
+159,Saletto,46.4028,13.3753,506.0,False,False,True
+160,San Daniele del Friuli,46.157,13.014,190.0,False,False,True
+157,San Francesco T. P.,46.3125,12.9365,389.0,False,False,True
+161,San Lorenzo,45.766,13.4048,1.0,False,False,True
+512,San Mauro,46.1469,13.0265,149.0,False,False,True
+223,San Pietro al Natisone,46.1143,13.4868,160.0,False,False,True
+552,San Vito al Tagliamento,45.8957,12.815,21.0,False,False,True
+624,San Vito al Tagliamento CAE,45.8957,12.815,21.0,False,False,True
+158,San Volfango,46.165,13.6428,650.0,False,False,True
+164,Sauris di sopra,46.4672,12.682,1414.0,False,False,True
+616,Sauris di sotto,46.4662,12.7104,0.0,False,False,True
+582,Savogna,46.1556,13.5272,207.0,False,False,True
+230,Savorgnano,46.1636,13.2763,174.0,False,False,True
+227,Scedina San Floriano,45.9771,13.5943,136.0,False,False,True
+166,Sella Chianzutan,46.3589,12.9403,954.0,False,False,True
+542,Sella Nevea,46.3906,13.476,1180.0,False,False,True
+167,Sella di Sompdogna,46.4621,13.4485,1392.0,False,False,True
+231,Spessa di Cividale,46.0334,13.4428,99.0,False,False,True
+170,Spilimbergo,46.1086,12.8825,126.0,False,False,True
+518,Stadio Biathlon Piani di Luzza,46.5712,12.7455,1045.0,False,False,True
+605,Stupizza,46.2013,13.4699,0.0,False,False,True
+173,Subit di Attimis,46.2048,13.3517,716.0,False,False,True
+559,Talmassons,45.8823,13.1558,16.0,False,False,True
+570,Tarvisio S+M,46.5107,13.552,794.0,False,False,True
+178,Timau,46.5763,13.0068,830.0,False,False,True
+220,Tolmezzo,46.3995,13.0058,314.0,False,False,True
+180,Tolmezzo meteo,46.4218,13.0219,348.0,False,False,True
+183,Torviscosa,45.8188,13.2755,7.0,False,False,True
+184,Tramonti di Sotto,46.2982,12.793,370.0,False,False,True
+189,Tribil inferiore,46.1194,13.5851,620.0,False,False,True
+190,Tricesimo,46.1516,13.2139,200.0,False,False,True
+193,Uccea,46.3065,13.4002,635.0,False,False,True
+194,Udine,46.065,13.2366,141.0,False,False,True
+558,Udine S+M,46.0352,13.2267,91.0,False,False,True
+609,Val Saisera,46.4677,13.4967,0.0,False,False,True
+503,Val Sughet,46.1187,12.506,1646.0,False,False,True
+198,Val Ugovizza,46.5429,13.4749,1126.0,False,False,True
+197,Val dei Sass,46.1144,12.4923,1808.0,False,False,True
+539,Varmost M.te Simone,46.4547,12.5596,1870.0,False,False,True
+610,Vedronza,46.2618,13.2562,325.0,False,False,True
+551,Vivaro,46.0765,12.7688,142.0,False,False,True
+206,Zeglianutto,46.196,13.1535,217.0,False,False,True
+208,Zompitta meteo,46.1714,13.2547,155.0,False,False,True
