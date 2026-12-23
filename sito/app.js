@@ -359,16 +359,13 @@ function righe() {
     const tr = corpo.insertRow(), nome = tr.insertCell(), b = document.createElement('button'), i = document.createElement('i'), s = document.createElement('span');
     tr.dataset.id = p.id; tr.classList.toggle('scelta', p.id === scelta);
     i.style.borderColor = p.colore; s.append(p.nome);
-    const extra = [p.stima && 'stima', p.coeff !== 1 && '×\u00a0' + String(p.coeff).replace('.', ',')].filter(Boolean).join(', ');
-    if (extra) s.append(' ', Object.assign(document.createElement('small'), {textContent: extra}));
+    if (p.stima) s.append(' ', Object.assign(document.createElement('small'), {textContent: 'stima'}));
     b.type = 'button'; b.setAttribute('aria-pressed', p.id === scelta); b.append(i, s);
     b.onclick = () => { scelta = scelta === p.id ? null : p.id; righe(); vaiA(t); };
     nome.className = p.stima ? 'stima' : ''; nome.append(b);
     tr.insertCell().dataset.ora = ''; tr.insertCell().textContent = numero.format(p.colmo ?? p.massimo);
   }
-  const corretta = dati.portate.find(p => p.coeff !== 1);
-  $('nota').textContent = 'Valori in m³/s. Curve e valori del momento sono medie orarie, il colmo è la lettura più alta fra quelle a 15 minuti. Scegli una stazione per evidenziarla nel grafico.' +
-    (corretta ? ` La portata di ${corretta.nome} è il dato della Protezione Civile moltiplicato per ${String(corretta.coeff).replace('.', ',')}, taratura di Noi Siamo Tagliamento.` : '');
+  $('nota').textContent = 'Valori in m³/s. Curve e valori del momento sono medie orarie, il colmo è la lettura più alta fra quelle a 15 minuti. Scegli una stazione per evidenziarla nel grafico.';
 }
 
 // ---------- grafico ----------

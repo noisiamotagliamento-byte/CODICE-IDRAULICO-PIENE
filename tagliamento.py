@@ -177,7 +177,7 @@ class Settings:
     # Latisana 0,82: taratura di Noi Siamo Tagliamento (velocità misurate e modelli). Venzone non si corregge.
     # Non toccano le stime Manning. Per il dato originale: {}
     corrections: dict = field(default_factory=lambda: {"latisana": 0.82})
-    show_correction: bool = True   # aggiunge "(×0,82)" al nome in legenda
+    show_correction: bool = False   # aggiunge "(×0,82)" al nome in legenda
     duration_s: float = 18
     fps: int = 10
 
@@ -1324,7 +1324,7 @@ def render_basin_3d(times, rain_records, flow_records, cfg: Settings, progress=_
         color="#b8e0f2", fontsize=SUBTITLE_FONTSIZE, va="top", ha="center"
     )
 
-    title_txt.set_text("Bacino del Tagliamento nel FVG\nDati reali Prot. Civ. FVG")
+    title_txt.set_text("Bacino del Tagliamento nel FVG\nElaborazione su dati Prot. Civ. FVG")
 
     # ---------------- GEOMETRIA 3D: creata una volta, aggiornata a ogni frame ----------------
     # Celle del rilievo dentro il confine regionale: sul bordo bastano tre vertici validi (triangolo),
@@ -1426,8 +1426,7 @@ def render_basin_3d(times, rain_records, flow_records, cfg: Settings, progress=_
 
     stations = pd.DataFrame([{
         "Stazione": f["name"],
-        "Origine": ("Stima Manning" + ("" if f["h0_known"] else " (h0 stimato)")) if f["estimated"]
-                   else "Misura" + ("" if f.get("correction", 1.0) == 1.0 else f" × {f['correction']:g}".replace(".", ",")),
+        "Origine": "Da livello (stima)" if f["estimated"] else "Da portata",
         "Km da Latisana": round(float(d_km), 1),
         "Minimo (m³/s)": round(float(np.nanmin(arr)), 1),
         "Massimo (m³/s)": round(float(np.nanmax(arr)), 1),

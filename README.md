@@ -26,8 +26,7 @@ streamlit run streamlit_app.py           # app per i video
 
 ## Metodo e limiti
 
-- **Latisana.** La portata pubblicata dalla Protezione Civile è moltiplicata per 0,82. È la taratura di Noi Siamo Tagliamento, basata su velocità misurate e modelli, ed è sempre indicata. Il dato di Venzone non è corretto. Il confronto fra i due colmi dipende da questa scelta. Si cambia in `tagliamento.py`, alla voce `corrections`.
-- **Portate.** Curve e video usano medie orarie, che riducono il rumore dei misuratori radar. La colonna "Colmo" della pagina riporta la lettura più alta a 15 minuti.
+- **Portate.** Sono elaborazioni di Noi Siamo Tagliamento su dati della Protezione Civile. Curve e video usano medie orarie, che riducono il rumore dei misuratori radar. La colonna "Colmo" della pagina riporta la lettura più alta a 15 minuti.
 - **Stime.** Dove c'è solo il livello, la portata è stimata con la formula di Manning. Se manca lo zero idrometrico, viene stimato dal minimo del periodo.
 - **Pareti lungo i fiumi.** L'altezza è interpolata fra le stazioni, senza bilancio alle confluenze. Nei tratti senza misura è illustrativa.
 - **Orari.** I dati risultano in UTC; pagina e video mostrano l'ora italiana.
@@ -38,4 +37,4 @@ I dati non sono validati. Il progetto non è uno strumento di allerta: per le al
 
 © Noi Siamo Tagliamento. Tutti i diritti riservati, vedi `LICENSE`.
 
-Misure: Protezione Civile FVG. Bacino e reticolo: mghydro.com, da MERIT Hydro. Confini e tracciati: © OpenStreetMap contributors (ODbL). Rilievo: Terrain Tiles.
+Elaborazioni su dati Protezione Civile FVG. Bacino e reticolo: mghydro.com, da MERIT Hydro. Confini e tracciati: © OpenStreetMap contributors (ODbL). Rilievo: Terrain Tiles.

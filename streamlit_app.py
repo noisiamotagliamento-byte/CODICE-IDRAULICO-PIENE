@@ -58,12 +58,12 @@ if os.path.exists(path) and os.path.exists(table_path):
     with right:
         st.subheader("Stazioni di portata usate")
         st.dataframe(pd.read_csv(table_path), hide_index=True, width="stretch")
-        st.caption("La portata di Latisana è il dato della Protezione Civile moltiplicato per 0,82, taratura di Noi Siamo Tagliamento. Le portate sono medie "
+        st.caption("Le portate sono medie "
                    "orarie. Le stime Manning ricavano la portata dal livello e sono indicative. L'altezza delle pareti "
                    "lungo i fiumi è interpolata fra le stazioni: nei tratti senza misura è illustrativa.")
 else:
     st.info("Premi **Genera il video**. Servono alcuni minuti.")
 
 st.divider()
-st.caption("© Noi Siamo Tagliamento. Tutti i diritti riservati. Dati: Protezione Civile FVG, non validati. "
+st.caption("© Noi Siamo Tagliamento. Tutti i diritti riservati. Elaborazione su dati Protezione Civile FVG, non validati. "
            "Non è uno strumento di allerta.")
