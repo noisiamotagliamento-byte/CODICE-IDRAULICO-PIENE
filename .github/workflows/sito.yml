@@ -1,11 +1,9 @@
 name: Pagina web
 
 on:
-  schedule:
-    - cron: "12,42 * * * *"   # ogni 30 minuti
-  workflow_dispatch:
   push:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -14,12 +12,12 @@ permissions:
 
 concurrency:
   group: pagina
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   pubblica:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 10
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
@@ -31,7 +29,11 @@ jobs:
           cache: pip
           cache-dependency-path: requirements-dati.txt
       - run: pip install -r requirements-dati.txt
-      - run: python aggiorna_sito.py
+      - uses: actions/cache@v4
+        with:
+          path: cache
+          key: geografia-1
+      - run: python -u aggiorna_sito.py
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:
