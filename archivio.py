@@ -1,7 +1,8 @@
 """Conserva le misure della Protezione Civile e prepara gli eventi di piena per il sito.
 
 La Protezione Civile tiene online solo gli ultimi mesi: questo programma, eseguito ogni notte da GitHub,
-salva ogni giornata in archivio/ e crea in sito/eventi/ un file per ogni piena.
+salva ogni giornata in archivio/ e crea in sito/eventi/ un file per ogni piena. Le piene passate le
+trova da solo, controllando la portata di Venzone giorno per giorno.
 
     python archivio.py                                  ultimi giorni mancanti
     python archivio.py --dal 2026-01-01 --al 2026-01-31  recupera un periodo
@@ -13,6 +14,7 @@ import os
 import re
 import shutil
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
 import pandas as pd
@@ -26,6 +28,8 @@ GEO_FILES = ("dem_fvg_region_terrarium.npz", "fvg_boundary.json", "bacino_taglia
              "rivers_mghydro_tagliamento.json")
 
 LOOKBACK_DAYS = 7   # giorni ricontrollati a ogni esecuzione
+SEARCH_FROM = datetime(2025, 2, 1)   # le piene si cercano da qui: prima l'archivio online è vuoto
+MAX_MINUTES = 180   # oltre questo tempo le piene rimaste si preparano la notte successiva
 KEEP = re.compile(r"portata|idro(?!.*old)|livello|pioggia oraria|velocità acqua")
 KEEP_RAIN_FALLBACK = re.compile(r"precipitazione 60|pluviometro")
 
@@ -46,7 +50,7 @@ def day_range(start: datetime, end: datetime) -> list:
     return [d + timedelta(days=i) for i in range((end - d).days + 1)] if end >= d else []
 
 
-def save_day(day: datetime, pause: float = 0.25) -> None:
+def save_day(day: datetime) -> None:
     """Scarica una giornata conclusa. Se era già salvata, richiede solo le stazioni che mancavano."""
     old = read_day(day) or {"stazioni": {}, "sensori": {}, "mancanti": None}
     ids = pd.read_csv(t.stations_csv())["id"].astype(int).tolist()
@@ -54,7 +58,8 @@ def save_day(day: datetime, pause: float = 0.25) -> None:
     if not todo:
         return
     missing = []
-    for sid in todo:
+
+    def one(sid):
         names = t.fetch_sensor_map(sid)
         try:
             if not names:
@@ -72,7 +77,9 @@ def save_day(day: datetime, pause: float = 0.25) -> None:
         except Exception as e:
             missing.append(sid)
             print(f"  [WARN] {day:%d/%m/%Y}, stazione {sid}: {e}")
-        time.sleep(pause)
+
+    with ThreadPoolExecutor(t.PARALLEL_REQUESTS) as pool:
+        list(pool.map(one, todo))
     if len(missing) == len(ids):
         raise RuntimeError(f"{day:%d/%m/%Y}: nessuna stazione ha risposto, giornata non salvata.")
     old["mancanti"] = missing
@@ -132,23 +139,53 @@ def _parse(text: str) -> datetime:
     return t.to_utc(datetime.strptime(text, "%Y-%m-%d %H:%M"))
 
 
-def detect_events(days: list, rule: dict) -> list:
-    """Cerca nelle giornate archiviate i periodi in cui la portata oraria della stazione supera la soglia."""
+def reference_flow(rule: dict, last: datetime) -> pd.Series:
+    """
+    Portata oraria della stazione di riferimento (Venzone) da SEARCH_FROM a oggi.
+    I giorni già letti restano in archivio/portata_riferimento.json, quindi si scaricano una volta sola.
+    """
     df = pd.read_csv(t.stations_csv())
     match = df[df["nome"].str.lower().str.contains(rule["stazione"].lower(), regex=False) & df["portata"]]
     if match.empty:
-        print(f"[WARN] Nessuna stazione di portata con nome \"{rule['stazione']}\": eventi non cercati.")
+        print(f"[WARN] Nessuna stazione di portata con nome \"{rule['stazione']}\": piene non cercate.")
+        return pd.Series(dtype=float)
+    sid = int(match.iloc[0]["id"])
+    path = os.path.join(ARCHIVE_DIR, "portata_riferimento.json")
+    known = {}
+    if os.path.exists(path):
+        with open(path, encoding="utf-8") as f:
+            saved = json.load(f)
+        known = saved["giorni"] if saved["stazione"] == sid else {}
+
+    sensors = [k for k, v in t.fetch_sensor_map(sid).items() if "portata" in v]
+    todo = [d for d in day_range(SEARCH_FROM, last) if f"{d:%Y-%m-%d}" not in known]
+    if todo:
+        print(f"[INFO] Cerco le piene: {len(todo)} giorni da leggere.")
+
+    def one(day):
+        try:
+            hours = [[] for _ in range(24)]
+            for m in t.download_day(sid, day):
+                if m.get("sensor_id") == min(sensors) and m.get("value") is not None and float(m["value"]) >= 0:
+                    hours[int(m["dt"][11:13])].append(float(m["value"]))
+            known[f"{day:%Y-%m-%d}"] = [round(sum(h) / len(h), 1) if h else None for h in hours]
+        except Exception as e:
+            print(f"  [WARN] {day:%d/%m/%Y}, stazione {sid}: {e}")
+
+    if sensors:
+        with ThreadPoolExecutor(t.PARALLEL_REQUESTS) as pool:
+            list(pool.map(one, todo))
+    from aggiorna_sito import write_json
+    write_json(path, {"stazione": sid, "giorni": dict(sorted(known.items()))})
+    points = {datetime.strptime(d, "%Y-%m-%d") + timedelta(hours=h): v
+              for d, values in known.items() for h, v in enumerate(values) if v is not None}
+    return pd.Series(points, dtype=float).sort_index()
+
+
+def detect_events(hourly: pd.Series, rule: dict) -> list:
+    """Periodi in cui la portata oraria della stazione di riferimento supera la soglia, con margini prima e dopo."""
+    if hourly.empty:
         return []
-    sid, points = str(int(match.iloc[0]["id"])), {}
-    for day in days:
-        data = read_day(day)
-        if data and sid in data["stazioni"]:
-            for sensor, name in data["sensori"][sid].items():
-                if "portata" in name:
-                    points.update({day + timedelta(minutes=m): v for m, v in data["stazioni"][sid].get(sensor, [])})
-    if not points:
-        return []
-    hourly = pd.Series(points).sort_index().resample("1h").mean()
     above = hourly.index[hourly >= rule["portata_m3s"]]
     found, last_available = [], hourly.index[-1]
     for ts in above:
@@ -172,7 +209,7 @@ def event_title(start: datetime, end: datetime) -> str:
     return f"Piena del {first}-{b.day} {MONTHS[b.month - 1]} {b.year}"
 
 
-def update_events(days: list) -> None:
+def update_events(last: datetime) -> None:
     """Aggiorna sito/eventi/: un file per evento e l'indice per il menu."""
     from aggiorna_sito import dataset, write_json
     os.makedirs(EVENTS_DIR, exist_ok=True)
@@ -184,10 +221,12 @@ def update_events(days: list) -> None:
 
     cfg = read_events()
     wanted = [(e["nome"], _parse(e["inizio"]), _parse(e["fine"])) for e in cfg.get("eventi", [])]
-    for start, end in detect_events(days, cfg["soglia"]):
+    for start, end in detect_events(reference_flow(cfg["soglia"], last), cfg["soglia"]):
         if not any(start < b and end > a for _, a, b in wanted):
             wanted.append((event_title(start, end), start, end))
 
+    began = time.time()
+    wanted.sort(key=lambda e: e[1], reverse=True)  # prima le più recenti
     for title, start, end in wanted:
         key = f"{start:%Y%m%dT%H%M}Z-{end:%Y%m%dT%H%M}Z"
         overlap = [e for e in index if e["inizio"] < end.isoformat() and e["fine"] > start.isoformat()]
@@ -197,6 +236,9 @@ def update_events(days: list) -> None:
             continue  # già pubblicato: un nuovo passaggio non lo sposta
         if end > datetime.now(timezone.utc).replace(tzinfo=None):
             print(f"[INFO] {title}: ancora in corso, si pubblica quando è concluso.")
+            continue
+        if time.time() - began > MAX_MINUTES * 60:
+            print(f"[INFO] {title}: si prepara alla prossima esecuzione.")
             continue
         try:
             restore(start, end)
@@ -229,10 +271,9 @@ def main():
         raise SystemExit("Il periodo non contiene giornate concluse.")
 
     prepare_data()
-    for day in day_range(start, end):
+    update_events(last)
+    for day in reversed(day_range(start, end)):
         save_day(day)
-    # Le piene possono iniziare prima dei giorni appena salvati
-    update_events(day_range(start - timedelta(days=5), end))
 
 
 if __name__ == "__main__":

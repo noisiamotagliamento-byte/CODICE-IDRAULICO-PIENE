@@ -22,6 +22,7 @@ from matplotlib.path import Path
 from mpl_toolkits.mplot3d.art3d import Poly3DCollection
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
+from concurrent.futures import ThreadPoolExecutor
 from scipy.ndimage import zoom, gaussian_filter
 from scipy.spatial import cKDTree
 from scipy.sparse import csr_matrix
@@ -139,6 +140,7 @@ HYDRO_TICK_FONTSIZE  = 10.5
 
 MAX_RAIN_STATIONS = 40
 REQUEST_DELAY_S = 0.5
+PARALLEL_REQUESTS = 4   # richieste contemporanee alla Protezione Civile
 
 # ---------------- TRATTAMENTO IDROLOGICO DEI DATI ----------------
 MAX_GAP_H = 3            # buchi più lunghi di così restano vuoti invece di essere interpolati (ore)
@@ -588,9 +590,10 @@ def build_station_list(out_path: str = None, progress=_no_progress) -> pd.DataFr
 
 
 def _day_cache_is_final(path: str, day: datetime) -> bool:
-    """True se il file è stato scritto a giornata conclusa (altrimenti contiene solo una parte dei dati)."""
+    """True se il file è stato scritto a giornata conclusa, oppure da meno di 10 minuti."""
     day_end = (day + timedelta(days=1)).replace(tzinfo=timezone.utc).timestamp()
-    return os.path.getmtime(path) >= day_end + CACHE_SETTLE_H * 3600
+    written = os.path.getmtime(path)
+    return written >= day_end + CACHE_SETTLE_H * 3600 or time.time() - written < 600
 
 
 def _pick_sensor(df: pd.DataFrame, pattern: str):
@@ -647,6 +650,30 @@ def download_day(station_id: int, day: datetime) -> list:
     payload = _get_json_with_retry(f"{BASE_URL}/stations/{station_id}/measures",
                                    params={"from": f"{d} 00:00:00", "to": f"{d} 23:59:59"}, timeout=20)
     return payload.get("measures", [])
+
+
+def prefetch(station_ids, start: datetime, end: datetime, progress=_no_progress) -> None:
+    """Scarica in cache le giornate mancanti, PARALLEL_REQUESTS alla volta. Gli errori si gestiscono dopo."""
+    first = datetime(start.year, start.month, start.day)
+    days = [first + timedelta(days=i) for i in range((end - first).days + 1)]
+
+    def one(station_id):
+        fetch_sensor_map(station_id)
+        for day in days:
+            path = os.path.join(CACHE_DIR, f"measures_{station_id}_{day:%Y%m%d}.json")
+            if os.path.exists(path) and _day_cache_is_final(path, day):
+                continue
+            try:
+                data = download_day(station_id, day)
+            except Exception:
+                continue
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(data, f)
+
+    ids = [int(i) for i in station_ids]
+    with ThreadPoolExecutor(PARALLEL_REQUESTS) as pool:
+        for i, _ in enumerate(pool.map(one, ids), start=1):
+            progress(i / len(ids), f"Scarico i dati: stazione {i} di {len(ids)}")
 
 
 def fetch_station_series(station_id: int, sensor_map: dict, cfg: Settings):
@@ -808,6 +835,7 @@ def load_basin(cfg: Settings, csv_path: str = None, progress=_no_progress):
     total = len(selected)
     print(f"[INFO] Caricamento {total} stazioni ({len(flow_st)} portata diretta, {len(idro_st)} idrometri Manning)...")
 
+    prefetch(selected["id"], cfg.start, cfg.end, progress)
     rain_records, flow_records = [], []
     cache_hits = 0
     api_hits = 0
@@ -846,8 +874,6 @@ def load_basin(cfg: Settings, csv_path: str = None, progress=_no_progress):
                 time.sleep(REQUEST_DELAY_S)
         except Exception as e:
             print(f"\n  [WARN] {name} (ID {sid}): {e}")
-
-        progress(idx / total, f"Stazione {idx} di {total}: {name}")
 
     if not rain_records or not flow_records:
         raise RuntimeError("Nessun dato utile di pioggia o di portata nel periodo scelto.")
