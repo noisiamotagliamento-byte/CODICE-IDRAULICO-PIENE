@@ -174,9 +174,10 @@ class Settings:
     # 60 = media oraria (smorza il rumore del radar), 15 = dato originale con i picchi istantanei
     step_min: int = 60
     # Coefficienti sulle portate dirette: testo contenuto nel nome della stazione -> moltiplicatore.
+    # Latisana 0,82: taratura di Noi Siamo Tagliamento (velocità misurate e modelli). Venzone non si corregge.
     # Non toccano le stime Manning. Per il dato originale: {}
-    corrections: dict = field(default_factory=lambda: {"latisana": 0.80})
-    show_correction: bool = True   # aggiunge "(×0,8)" al nome in legenda
+    corrections: dict = field(default_factory=lambda: {"latisana": 0.82})
+    show_correction: bool = True   # aggiunge "(×0,82)" al nome in legenda
     duration_s: float = 18
     fps: int = 10
 
@@ -801,7 +802,8 @@ def flow_correction_for(name: str, corrections: dict) -> float:
     return next((float(k) for key, k in corrections.items() if key in low), 1.0)
 
 
-def load_basin(cfg: Settings, csv_path: str = None, progress=_no_progress):
+def choose_stations(csv_path: str = None, progress=_no_progress) -> pd.DataFrame:
+    """Stazioni usate dal video e dalla pagina: portate, idrometri con parametri Manning, pluviometri."""
     csv_path = csv_path or stations_csv()
     if csv_path is None or not os.path.exists(csv_path):
         print("[INFO] Elenco stazioni assente: lo creo dai dati della Protezione Civile.")
@@ -831,9 +833,12 @@ def load_basin(cfg: Settings, csv_path: str = None, progress=_no_progress):
     if MAX_RAIN_STATIONS is not None and len(rain_only) > MAX_RAIN_STATIONS:
         rain_only = rain_only.sample(MAX_RAIN_STATIONS, random_state=42)
 
-    selected = pd.concat([flow_st, idro_st, rain_only]).drop_duplicates(subset=["id"])
-    total = len(selected)
-    print(f"[INFO] Caricamento {total} stazioni ({len(flow_st)} portata diretta, {len(idro_st)} idrometri Manning)...")
+    print(f"[INFO] Scelte {len(flow_st)} stazioni di portata, {len(idro_st)} idrometri Manning, {len(rain_only)} pluviometri.")
+    return pd.concat([flow_st, idro_st, rain_only]).drop_duplicates(subset=["id"])
+
+
+def load_basin(cfg: Settings, csv_path: str = None, progress=_no_progress):
+    selected = choose_stations(csv_path, progress)
 
     prefetch(selected["id"], cfg.start, cfg.end, progress)
     rain_records, flow_records = [], []

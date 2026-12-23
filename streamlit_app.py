@@ -6,7 +6,7 @@ from datetime import datetime
 import pandas as pd
 import streamlit as st
 
-from tagliamento import DATA_DIR, ROOT_DIR, Settings, make_video, to_utc
+from tagliamento import ROOT_DIR, Settings, make_video
 
 LOGO = os.path.join(ROOT_DIR, "sito", "img", "logo-chiaro.png")
 
@@ -21,16 +21,8 @@ def render_lock():
 
 def floods() -> dict:
     """Piene fra cui scegliere, dalla più recente: nome -> (inizio, fine) in UTC."""
-    found = {}
-    index = os.path.join(ROOT_DIR, "sito", "eventi", "indice.json")
-    if os.path.exists(index):
-        with open(index, encoding="utf-8") as f:
-            for e in json.load(f):
-                found[e["titolo"]] = (datetime.fromisoformat(e["inizio"]), datetime.fromisoformat(e["fine"]))
-    with open(os.path.join(DATA_DIR, "eventi.json"), encoding="utf-8") as f:
-        for e in json.load(f)["eventi"]:
-            found[e["nome"]] = tuple(to_utc(datetime.strptime(e[k], "%Y-%m-%d %H:%M")) for k in ("inizio", "fine"))
-    return dict(sorted(found.items(), key=lambda e: e[1][0], reverse=True))
+    with open(os.path.join(ROOT_DIR, "sito", "eventi", "indice.json"), encoding="utf-8") as f:
+        return {e["titolo"]: (datetime.fromisoformat(e["inizio"]), datetime.fromisoformat(e["fine"])) for e in json.load(f)}
 
 
 logo_col, title_col = st.columns([1, 7], vertical_alignment="center")
@@ -66,7 +58,7 @@ if os.path.exists(path) and os.path.exists(table_path):
     with right:
         st.subheader("Stazioni di portata usate")
         st.dataframe(pd.read_csv(table_path), hide_index=True, width="stretch")
-        st.caption("La portata di Latisana è il dato della Protezione Civile moltiplicato per 0,8. Le portate sono medie "
+        st.caption("La portata di Latisana è il dato della Protezione Civile moltiplicato per 0,82, taratura di Noi Siamo Tagliamento. Le portate sono medie "
                    "orarie. Le stime Manning ricavano la portata dal livello e sono indicative. L'altezza delle pareti "
                    "lungo i fiumi è interpolata fra le stazioni: nei tratti senza misura è illustrativa.")
 else:

@@ -1,6 +1,6 @@
-"""Prepara i dati della pagina web: geografia e ultime 48 ore.
+"""Prepara la geografia della pagina web: rilievo, confini, fiumi e stazioni da usare.
 
-GitHub lo esegue ogni 30 minuti e poi pubblica la cartella sito/.
+Le misure non passano di qui: la pagina le legge direttamente dalla Protezione Civile.
 
     python aggiorna_sito.py
     python -m http.server -d sito      per vedere la pagina sul proprio computer
@@ -8,16 +8,13 @@ GitHub lo esegue ogni 30 minuti e poi pubblica la cartella sito/.
 import base64
 import json
 import os
-from datetime import datetime, timedelta, timezone
 
 import numpy as np
-import pandas as pd
 from matplotlib.colors import LightSource, LinearSegmentedColormap
 
 import tagliamento as t
 
 OUT_DIR = os.path.join(t.ROOT_DIR, "sito", "dati")
-LIVE_HOURS = 48
 
 
 def write_json(path: str, data, indent=None) -> None:
@@ -27,45 +24,6 @@ def write_json(path: str, data, indent=None) -> None:
         json.dump(data, f, ensure_ascii=False, indent=indent, allow_nan=False,
                   separators=None if indent else (",", ":"))
     os.replace(tmp, path)
-
-
-def _numbers(values, digits: int) -> list:
-    return [None if not np.isfinite(v) else round(float(v), digits) for v in values]
-
-
-def _epoch(ts) -> int:
-    return int(pd.Timestamp(ts).tz_localize("UTC").timestamp())
-
-
-def dataset(cfg: t.Settings, title: str) -> dict:
-    """Serie di pioggia e portata di un periodo, con gli stessi calcoli del video."""
-    times, rain, flow = t.load_basin(cfg)
-    last_time = max(r["last_time"] for r in rain + flow)
-    n = sum(1 for x in times if x <= last_time)  # niente punti oltre l'ultima misura
-    if n < 2:
-        raise RuntimeError("dati insufficienti nel periodo")
-
-    basin = t.fetch_watershed_boundary()
-    recs = [{**r, "vals": r["series"].to_numpy(dtype=float)} for r in flow]
-    stations, km = t.select_flow_stations(recs, basin)
-    lon, lat, _ = t.fetch_dem_grid()
-    rain_mat = np.array([r["series"].to_numpy(dtype=float) for r in rain])
-    mean = t.basin_mean_rain(lon, lat, basin, np.array([r["lon"] for r in rain]),
-                             np.array([r["lat"] for r in rain]), rain_mat)
-    return {
-        "titolo": title,
-        "inizio": _epoch(times[0]),
-        "passo": int((times[1] - times[0]).total_seconds()),
-        "passi": n,
-        "ultimo_dato": _epoch(last_time),
-        "pioggia_media": _numbers(mean[:n], 2),
-        "pluviometri": [{"nome": r["name"], "lon": r["lon"], "lat": r["lat"], "v": _numbers(m[:n], 1)}
-                        for r, m in zip(rain, rain_mat)],
-        "portate": [{"id": s["id"], "nome": s["name"], "lon": s["lon"], "lat": s["lat"], "km": round(float(d), 1),
-                     "stima": s["estimated"], "coeff": s.get("correction", 1.0),
-                     "v": _numbers(np.clip(s["vals"][:n], 0, None), 1)}
-                    for s, d in zip(stations, km) if np.isfinite(s["vals"][:n]).any()],
-    }
 
 
 def geography() -> dict:
@@ -80,10 +38,21 @@ def geography() -> dict:
     sand = LinearSegmentedColormap.from_list("sabbia", ["#e7e1d4", "#e7e1d4"])
     shade = LightSource(azdeg=315, altdeg=42).shade(z, cmap=sand, vert_exag=t.TERRAIN_VERT_EXAG, blend_mode="soft")
 
-    df = pd.read_csv(t.stations_csv())
-    df = df[df["portata"] | df["idrometro"]]
-    dist, ranges = t.network_distances(chains, df["lon"].to_numpy(), df["lat"].to_numpy(),
-                                       float(np.cos(np.radians(t.OUTLET_LAT))))
+    chosen = t.choose_stations()
+    manning = t.load_manning_cache()
+    recs = [{"id": int(r.id), "name": r.nome, "lon": float(r.lon), "lat": float(r.lat), "vals": np.zeros(2),
+             "kind": "portata" if r.portata else "idrometro"} for r in chosen.itertuples() if r.portata or r.idrometro]
+    flow, km = t.select_flow_stations(recs, basin)
+    dist, _ = t.network_distances(chains, np.array([f["lon"] for f in flow]), np.array([f["lat"] for f in flow]),
+                                  float(np.cos(np.radians(t.OUTLET_LAT))))
+    corrections = t.Settings.__dataclass_fields__["corrections"].default_factory()
+
+    def flow_station(f, d):
+        out = {"id": f["id"], "nome": f["name"], "lon": f["lon"], "lat": f["lat"], "km": round(float(d), 1),
+               "stima": f["estimated"], "coeff": 1.0 if f["estimated"] else t.flow_correction_for(f["name"], corrections)}
+        if f["estimated"]:
+            out["manning"] = {k: manning[str(f["id"])].get(k) for k in ("slope_s", "b", "z", "n", "h0")}
+        return out
 
     def line(pts, lift):
         h = t.sample_elevation(lon, lat, z, pts[:, 0], pts[:, 1]) + lift
@@ -98,23 +67,19 @@ def geography() -> dict:
         "confine": [line(r, 8) for r in region if len(r) > 2],
         "bacino": [line(r, 10) for r in basin],
         "fiumi": [line(c, 15) for c in chains],
-        "stazioni": df["id"].astype(int).tolist(),
+        "nel_bacino": pack(t.build_region_mask(lon, lat, basin), "u1"),
+        "stazioni": [f["id"] for f in flow],
+        "portate": [flow_station(f, d) for f, d in zip(flow, km)],
+        "pluviometri": [{"id": int(r.id), "nome": r.nome, "lon": float(r.lon), "lat": float(r.lat)}
+                        for r in chosen.itertuples() if r.pluviometro],
         "distanze": pack(np.minimum(np.round(dist * 20), 65535), "<u2"),  # unità di 50 m, una riga per punto
     }
 
 
 def main():
-    from archivio import restore
-    if t.stations_csv() is None:
-        t.build_station_list()
-    now = datetime.now(timezone.utc).replace(tzinfo=None, second=0, microsecond=0)
-    start = now - timedelta(hours=LIVE_HOURS)
-    restore(start, now)
-    live = dataset(t.Settings(start, now), "Ultime 48 ore")
-    live["creato"] = _epoch(now)
-    write_json(os.path.join(OUT_DIR, "geografia.json"), geography())
-    write_json(os.path.join(OUT_DIR, "ultime48.json"), live)
-    print(f"[OK] Pagina aggiornata. Ultimo dato: {t.to_local(datetime.fromtimestamp(live['ultimo_dato'], timezone.utc).replace(tzinfo=None)):%d/%m/%Y %H:%M}.")
+    path = os.path.join(OUT_DIR, "geografia.json")
+    write_json(path, geography())
+    print(f"[OK] Geografia pronta: {os.path.getsize(path) // 1024} KB.")
 
 
 if __name__ == "__main__":

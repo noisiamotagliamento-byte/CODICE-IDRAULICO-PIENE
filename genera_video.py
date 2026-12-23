@@ -1,6 +1,6 @@
 """Genera un video da riga di comando.
 
-Esempio: python genera_video.py "2026-12-19 16:00" "2026-12-21 23:00" --latisana 0.8
+Esempio: python genera_video.py "2026-12-19 16:00" "2026-12-21 23:00" --latisana 0.82
 """
 import argparse
 from datetime import datetime
@@ -16,7 +16,7 @@ p = argparse.ArgumentParser(description="Video 3D delle piene del Tagliamento (o
 p.add_argument("inizio", type=when, help='"AAAA-MM-GG HH:MM"')
 p.add_argument("fine", type=when, help='"AAAA-MM-GG HH:MM"')
 p.add_argument("--passo", type=int, choices=(15, 60), default=60, help="minuti su cui mediare le portate")
-p.add_argument("--latisana", type=float, default=0.8, help="coefficiente sulla portata di Latisana (1 = dato originale)")
+p.add_argument("--latisana", type=float, default=0.82, help="coefficiente sulla portata di Latisana (1 = dato originale)")
 p.add_argument("--durata", type=float, default=18, help="durata del video in secondi")
 a = p.parse_args()
 

@@ -17,7 +17,7 @@ const data = o => new Intl.DateTimeFormat('it-IT', {timeZone: 'Europe/Rome', ...
 const fOra = data({hour: '2-digit', minute: '2-digit'}), fGiorno = data({weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'});
 const fBreve = data({weekday: 'short', day: 'numeric', month: 'short'});
 
-let geo, dati, t = 0, scelta = null, inMoto = false, eventi = [], fileAttivo = '';
+let geo, dati, t = 0, scelta = null, inMoto = false, eventi = [], attiva = '';
 
 // ---------- lettura ----------
 async function leggi(url, fresco) {
@@ -36,6 +36,128 @@ function valore(v, x) {
   if (f < 1e-6) return a;
   const b = v[i + 1];
   return a == null || b == null ? null : a + (b - a) * f;
+}
+
+// ---------- misure dalla Protezione Civile ----------
+// La pagina chiede un solo sensore per stazione e riusa ciò che ha già scaricato.
+const API = 'https://monitor.protezionecivile.fvg.it/api/stations/';
+const SENSORI = {portata: 27, livello: 24, pioggiaOraria: 85, pioggia60: 53, pluviometro: 30};
+const ORA = 3600, SOGLIA_PIENA = 1000, INSIEME = 8;       // m³/s a Venzone; richieste contemporanee
+const scaricati = new Map();                               // "stazione/sensore/inizio" -> Map(secondi -> valore)
+const utc = s => Date.parse(s.replace(' ', 'T') + 'Z') / 1000;
+const testoUtc = s => new Date(s * 1000).toISOString().slice(0, 19).replace('T', '%20');
+
+async function misure(id, sensore, da, a) {
+  const chiave = `${id}/${sensore}/${da}`, m = scaricati.get(chiave) || new Map();
+  const inizio = m.size ? Math.max(da, Math.max(...m.keys()) - ORA) : da;
+  const url = `${API}${id}/measures?sensor_id=${sensore}&from=${testoUtc(inizio)}&to=${testoUtc(a)}`;
+  for (let prova = 0; ; prova++) try {
+    const r = await fetch(url, {signal: AbortSignal.timeout(20000)});
+    if (!r.ok) throw new Error(r.status);
+    for (const x of (await r.json()).measures || []) if (x.value != null) m.set(utc(x.dt), +x.value);
+    scaricati.set(chiave, m);
+    return m;
+  } catch (e) { if (prova) throw e; await new Promise(f => setTimeout(f, 1200)); }
+}
+async function aGruppi(lista, lavoro, avanza) {
+  const esiti = Array(lista.length); let k = 0, fatti = 0;
+  await Promise.all(Array.from({length: INSIEME}, async () => {
+    while (k < lista.length) { const i = k++; try { esiti[i] = await lavoro(lista[i]); } catch (e) { esiti[i] = null; } avanza?.(++fatti, lista.length); }
+  }));
+  return esiti;
+}
+// Riempie i buchi fino a 3 ore; quelli più lunghi restano vuoti
+function riempi(v) {
+  let p = -1;
+  v.forEach((x, i) => {
+    if (x == null) return;
+    if (p >= 0 && i - p > 1 && i - p <= 4) for (let k = p + 1; k < i; k++) v[k] = v[p] + (x - v[p]) * (k - p) / (i - p);
+    p = i;
+  });
+  return v;
+}
+function medieOrarie(m, da, n, minimo) {
+  const s = Array(n).fill(0), c = Array(n).fill(0);
+  for (const [t, v] of m) { const i = Math.floor((t - da) / ORA); if (i >= 0 && i < n && v >= minimo) { s[i] += v; c[i]++; } }
+  return riempi(s.map((x, i) => c[i] ? x / c[i] : null));
+}
+const validi = v => v.filter(x => x != null).length;
+// La pioggia registrata all'ora T è caduta fra T-1 e T
+function pioggiaOraria(m, da, n) {
+  const v = Array.from({length: n}, (_, i) => { const x = m.get(da + (i + 1) * ORA); return x >= 0 && x < 250 ? x : null; });
+  riempi(v);
+  const u = v.findLastIndex(x => x != null);
+  if (u >= 0 && u < n - 1) v[u + 1] = v[u];
+  return v;
+}
+async function leggiPioggia(s, da, a, n) {
+  for (const k of [SENSORI.pioggiaOraria, SENSORI.pioggia60]) {
+    const v = pioggiaOraria(await misure(s.id, k, da, a + ORA), da, n);
+    if (validi(v) >= 6) return v;
+  }
+  const m = await misure(s.id, SENSORI.pluviometro, da, a + ORA), o = new Map();
+  for (const [t, x] of m) if (x >= 0 && x < 250) { const T = Math.ceil(t / ORA) * ORA; o.set(T, (o.get(T) || 0) + x); }
+  return pioggiaOraria(o, da, n);
+}
+// Manning su sezione trapezia
+function portataDaLivello(v, p) {
+  return v.map(x => {
+    if (x == null) return null;
+    const h = Math.max(0, x - p.h0), A = (p.b + p.z * h) * h, P = p.b + 2 * h * Math.sqrt(1 + p.z * p.z);
+    return A / p.n * (A / P) ** (2 / 3) * Math.sqrt(p.slope_s);
+  });
+}
+async function scarica(titolo, da, a, avanza) {
+  da = Math.floor(da / ORA) * ORA;
+  let n = Math.floor(a / ORA) - da / ORA + 1, ultimo = 0;
+  const colmi = new Map(), elenco = [...geo.portate.map(s => ({s, q: true})), ...geo.pluviometri.map(s => ({s}))];
+  const esiti = await aGruppi(elenco, async ({s, q}) => {
+    if (!q) return leggiPioggia(s, da, a, n);
+    const m = await misure(s.id, s.stima ? SENSORI.livello : SENSORI.portata, da, Math.floor(a / ORA) * ORA + ORA - 1);
+    for (const t of m.keys()) if (t > ultimo) ultimo = t;
+    const v = medieOrarie(m, da, n, s.stima ? -50 : 0);
+    if (validi(v) < 6) return [];
+    const alto = Math.max(...m.values());                  // lettura più alta fra quelle a 15 minuti
+    if (!s.stima) { colmi.set(s.id, alto * s.coeff); return v.map(x => x == null ? null : x * s.coeff); }
+    const p = {...s.manning, h0: s.manning.h0 ?? Math.min(...v.filter(x => x != null)) - .1};
+    colmi.set(s.id, portataDaLivello([alto], p)[0]);
+    return portataDaLivello(v, p);
+  }, avanza);
+  const buone = (inizio, lista) => lista.map((s, i) => ({...s, v: esiti[inizio + i]})).filter(s => s.v && validi(s.v) >= 6);
+  const portate = buone(0, geo.portate).map(s => ({...s, colmo: colmi.get(s.id)})), pluviometri = buone(geo.portate.length, geo.pluviometri);
+  if (!portate.length) throw new Error('nessuna portata disponibile');
+  n = Math.min(n, Math.floor((ultimo - da - ORA / 2) / ORA) + 1);     // niente punti oltre l'ultima misura
+  [...portate, ...pluviometri].forEach(s => { s.v = s.v.slice(0, n); });
+
+  // pioggia media sulle celle del bacino, con la stessa interpolazione della mappa
+  const N = geo.n, dentro = binario(geo.nel_bacino, Uint8Array), pm = Array(n).fill(0); let celle = 0;
+  const [lo0, lo1] = geo.lon, [la0, la1] = geo.lat;
+  for (let i = 0; i < N * N; i++) if (dentro[i]) {
+    celle++;
+    const lo = lo0 + (lo1 - lo0) * (i % N) / (N - 1), la = la0 + (la1 - la0) * Math.floor(i / N) / (N - 1);
+    const w = pluviometri.map(s => 1 / ((lo - s.lon) ** 2 + (la - s.lat) ** 2 + .012));
+    for (let k = 0; k < n; k++) {
+      let s = 0, p = 0;
+      for (let j = 0; j < w.length; j++) { const x = pluviometri[j].v[k]; if (x != null) { s += w[j] * x; p += w[j]; } }
+      if (p) pm[k] += s / p;
+    }
+  }
+  return {titolo, inizio: da + ORA / 2, passo: ORA, passi: n, ultimo_dato: ultimo, pioggia_media: pm.map(x => x / (celle || 1)), portate, pluviometri};
+}
+// Piene più recenti dell'elenco: si cercano nella portata di Venzone
+async function cercaPiene() {
+  const venzone = geo.portate.find(s => !s.stima && /venzone/i.test(s.nome));
+  if (!venzone) return;
+  const ora = Date.now() / 1000, da = Math.floor(Math.max(ora - 90 * 86400, ...eventi.map(e => utc(e.fine))) / ORA) * ORA;
+  const v = medieOrarie(await misure(venzone.id, SENSORI.portata, da, ora), da, Math.ceil((ora - da) / ORA), 0), trovate = [];
+  v.forEach((x, i) => {
+    if (x == null || x < SOGLIA_PIENA) return;
+    const t = da + i * ORA, u = trovate.at(-1);
+    if (u && t - u[1] <= 36 * ORA) u[1] = t; else trovate.push([t, t]);
+  });
+  const g = trovate.map(([x, y]) => ({titolo: 'Piena del ' + data({day: 'numeric', month: 'long', year: 'numeric'}).formatRange(x * 1000, y * 1000),
+    inizio: testoUtc(x - 24 * ORA).replace('%20', 'T'), fine: testoUtc(Math.min(ora, y + 36 * ORA)).replace('%20', 'T')}));
+  if (g.length) { eventi = [...g.reverse(), ...eventi]; menu(); }
 }
 
 // ---------- scena 3D ----------
@@ -242,11 +364,11 @@ function righe() {
     b.type = 'button'; b.setAttribute('aria-pressed', p.id === scelta); b.append(i, s);
     b.onclick = () => { scelta = scelta === p.id ? null : p.id; righe(); vaiA(t); };
     nome.className = p.stima ? 'stima' : ''; nome.append(b);
-    tr.insertCell().dataset.ora = ''; tr.insertCell().textContent = numero.format(p.massimo);
+    tr.insertCell().dataset.ora = ''; tr.insertCell().textContent = numero.format(p.colmo ?? p.massimo);
   }
   const corretta = dati.portate.find(p => p.coeff !== 1);
-  $('nota').textContent = 'Valori in m³/s, medie orarie. Scegli una stazione per evidenziarla nel grafico.' +
-    (corretta ? ` La portata di ${corretta.nome} è il dato della Protezione Civile moltiplicato per ${String(corretta.coeff).replace('.', ',')}.` : '');
+  $('nota').textContent = 'Valori in m³/s. Curve e valori del momento sono medie orarie, il colmo è la lettura più alta fra quelle a 15 minuti. Scegli una stazione per evidenziarla nel grafico.' +
+    (corretta ? ` La portata di ${corretta.nome} è il dato della Protezione Civile moltiplicato per ${String(corretta.coeff).replace('.', ',')}, taratura di Noi Siamo Tagliamento.` : '');
 }
 
 // ---------- grafico ----------
@@ -325,58 +447,71 @@ $('vista').onclick = () => renderer && vistaIniziale();
 // ---------- link, stato e aggiornamento ----------
 function stato(testo, avviso) { $('stato').textContent = testo; $('stato').classList.toggle('avviso', !!avviso); }
 function descrivi() {
-  if (fileAttivo) return stato('Evento concluso, dati in archivio.');
+  if (attiva) return stato('');
   const min = Math.round((Date.now() / 1000 - dati.ultimo_dato) / 60), d = new Date(dati.ultimo_dato * 1000);
   const fa = min < 90 ? `${min} minuti fa` : `${Math.round(min / 60)} ore fa`;
-  stato(`Ultimo dato: ${fOra.format(d)} di ${fBreve.format(d)} (${fa}).` + (min > 180 ? ' L\'aggiornamento è in ritardo.' : ''), min > 180);
+  stato(`Ultimo dato: ${fOra.format(d)} di ${fBreve.format(d)} (${fa}).` + (min > 180 ? ' La Protezione Civile è in ritardo.' : ''), min > 180);
+}
+function menu() {
+  const s = $('evento'), g = document.createElement('optgroup');
+  s.querySelector('optgroup')?.remove(); g.label = 'Piene';
+  eventi.forEach(e => g.append(new Option(e.titolo, e.inizio))); s.append(g); s.value = attiva;
 }
 $('copia').onclick = async () => {
-  const s = Math.round(dati.inizio + t * dati.passo), u = new URL(location.href);
-  u.hash = new URLSearchParams({...(fileAttivo && {evento: fileAttivo.replace('.json', '')}), t: s}).toString();
+  if (!dati) return;
+  const u = new URL(location.href);
+  u.hash = new URLSearchParams({...(attiva && {piena: attiva.slice(0, 10)}), t: Math.round(dati.inizio + t * dati.passo)}).toString();
   history.replaceState(null, '', u);
   let ok = true; try { await navigator.clipboard.writeText(u.href); } catch { ok = false; }
   $('copia').textContent = ok ? 'Link copiato' : 'Link pronto nella barra dell\'indirizzo';
   setTimeout(() => { $('copia').textContent = 'Copia il link a questo momento'; }, 2500);
 };
-let richiesta = 0;
-async function carica(file, istante) {
-  const mia = ++richiesta;
-  ferma(); stato('Caricamento dei dati…');
+const adesso = () => scarica('Situazione attuale', inizioAttuale, Date.now() / 1000);
+let richiesta = 0, inizioAttuale = 0;
+async function carica(chiave, istante) {
+  const mia = ++richiesta, e = eventi.find(x => x.inizio === chiave);
+  const avanza = (i, n) => mia === richiesta && stato(`Scarico i dati della Protezione Civile: ${i} di ${n}`);
+  ferma(); stato('Scarico i dati della Protezione Civile…');
   try {
-    const d = await leggi(file ? 'eventi/' + file : 'dati/ultime48.json', true);
-    if (mia !== richiesta) return;                         // nel frattempo è stato scelto un altro periodo
-    fileAttivo = file; usaDati(d); $('evento').value = file;
-    let x = d.passi - 1;                                   // ultime 48 ore: si apre sull'ultimo dato
+    let d;
+    if (e?.file) d = await leggi('eventi/' + e.file);        // piena salvata nel sito
+    else if (e) d = await scarica(e.titolo, utc(e.inizio), utc(e.fine), avanza);
+    else { inizioAttuale = Date.now() / 1000 - 48 * ORA; d = await scarica('Situazione attuale', inizioAttuale, Date.now() / 1000, avanza); }
+    if (mia !== richiesta) return;                         // nel frattempo è stata scelta un'altra piena
+    attiva = e ? e.inizio : ''; usaDati(d); $('evento').value = attiva; window.datiPiena = d;
+    let x = d.passi - 1;                                   // situazione attuale: si apre sull'ultimo dato
     if (istante) x = (istante - d.inizio) / d.passo;
-    else if (file) { const p = d.portate.filter(p => !p.stima).sort((a, b) => b.massimo - a.massimo)[0]; if (p) x = p.v.indexOf(p.massimo); }
+    else if (e) { const p = d.portate.filter(p => !p.stima).sort((a, b) => b.massimo - a.massimo)[0]; if (p) x = p.v.indexOf(p.massimo); }
     vaiA(x); descrivi();
-  } catch (e) {
-    console.error(e);
+  } catch (err) {
+    console.error(err);
     if (mia !== richiesta) return;
-    $('evento').value = fileAttivo;
-    stato('I dati di questo periodo non si caricano. Riprova fra qualche minuto.', true);
+    $('evento').value = attiva;
+    stato('La Protezione Civile non risponde o non ha più questi dati. Riprova fra qualche minuto.', true);
   }
 }
 $('evento').onchange = e => { history.replaceState(null, '', location.pathname + location.search); carica(e.target.value); };
 setInterval(async () => {
-  if (fileAttivo || !dati || document.hidden) return;
+  if (attiva || !dati || document.hidden) return;
+  const mia = richiesta;
   try {
-    const d = await leggi('dati/ultime48.json', true);
-    if (fileAttivo || d.ultimo_dato === dati.ultimo_dato) return descrivi();
-    const allaFine = t >= dati.passi - 1.01, istante = dati.inizio + t * dati.passo;
-    usaDati(d); vaiA(allaFine ? d.passi - 1 : (istante - d.inizio) / d.passo); descrivi();
-  } catch { descrivi(); }
-}, 5 * 60 * 1000);
+    const d = await adesso();
+    if (mia !== richiesta) return;
+    if (d.ultimo_dato !== dati.ultimo_dato) {
+      const allaFine = t >= dati.passi - 1.01, istante = dati.inizio + t * dati.passo;
+      usaDati(d); vaiA(allaFine ? d.passi - 1 : (istante - d.inizio) / d.passo);
+    }
+  } catch (e) { console.error(e); }
+  if (mia === richiesta) descrivi();
+}, 15 * 60 * 1000);
 
 (async () => {
   $('anno').textContent = new Date().getFullYear();
-  try { geo = await leggi('dati/geografia.json'); preparaScena(); }
+  try { geo = await leggi('dati/geografia.json', true); preparaScena(); }
   catch (e) { console.error(e); return stato('La mappa 3D non si carica. Serve un browser con WebGL attivo.', true); }
   try { eventi = await leggi('eventi/indice.json', true); } catch { eventi = []; }
-  if (eventi.length) {
-    const g = document.createElement('optgroup'); g.label = 'Piene in archivio';
-    eventi.forEach(e => g.append(new Option(e.titolo, e.file))); $('evento').append(g);
-  }
-  const h = new URLSearchParams(location.hash.slice(1)), f = (h.get('evento') || '') + '.json';
-  await carica(eventi.some(e => e.file === f) ? f : '', +h.get('t') || 0);
+  menu();
+  const h = new URLSearchParams(location.hash.slice(1)), e = eventi.find(x => x.inizio.slice(0, 10) === h.get('piena'));
+  await carica(e ? e.inizio : '', +h.get('t') || 0);
+  cercaPiene().catch(console.error);
 })();
