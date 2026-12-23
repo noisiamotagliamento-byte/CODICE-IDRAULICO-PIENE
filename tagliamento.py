@@ -21,6 +21,7 @@ from matplotlib.lines import Line2D
 from matplotlib.path import Path
 from mpl_toolkits.mplot3d.art3d import Poly3DCollection
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 from scipy.ndimage import zoom, gaussian_filter
 from scipy.spatial import cKDTree
 from scipy.sparse import csr_matrix
@@ -28,8 +29,11 @@ from scipy.sparse.csgraph import dijkstra
 
 # Se ffmpeg non è installato nel sistema usa quello del pacchetto imageio-ffmpeg (serve su Streamlit Cloud)
 if shutil.which("ffmpeg") is None:
-    import imageio_ffmpeg
-    matplotlib.rcParams["animation.ffmpeg_path"] = imageio_ffmpeg.get_ffmpeg_exe()
+    try:
+        import imageio_ffmpeg
+        matplotlib.rcParams["animation.ffmpeg_path"] = imageio_ffmpeg.get_ffmpeg_exe()
+    except ImportError:
+        pass  # serve solo per i video: i dati della pagina web si preparano anche senza
 
 # ---------------- CONFIGURAZIONE ----------------
 BASE_URL = "https://monitor.protezionecivile.fvg.it/api"
@@ -51,7 +55,18 @@ def geo_file(name: str) -> str:
     return bundled if os.path.exists(bundled) else os.path.join(CACHE_DIR, name)
 
 
-STATIONS_CSV = os.path.join(DATA_DIR, "stazioni_bacino_tagliamento.csv")
+STATIONS_FILE = "stazioni_bacino_tagliamento.csv"
+
+# Rettangolo ampio attorno al bacino, dalla Carnia e dal Fella fino alla foce
+STATIONS_LAT = (45.60, 46.65)
+STATIONS_LON = (12.35, 13.65)
+
+
+def stations_csv():
+    """Elenco stazioni più recente fra data/ (versionato) e cache/ (creato dall'app). None se manca."""
+    found = [p for p in (os.path.join(DATA_DIR, STATIONS_FILE), os.path.join(CACHE_DIR, STATIONS_FILE))
+             if os.path.exists(p)]
+    return max(found, key=os.path.getmtime) if found else None
 
 # Estensione geografica dell'intero Friuli-Venezia Giulia (con un minimo margine)
 LON_MIN, LON_MAX = 12.28, 13.98
@@ -150,7 +165,7 @@ RAIN_RADAR_STOPS = [
 
 @dataclass(frozen=True)
 class Settings:
-    """Scelte di un singolo video. Le passa l'app o la riga di comando."""
+    """Scelte di un singolo video. Le passa l'app o la riga di comando. start ed end sono in UTC."""
     start: datetime
     end: datetime
     # Passo in minuti su cui si mediano portate e livelli:
@@ -178,6 +193,20 @@ class Settings:
                           self.duration_s, self.fps, f"{self.start:%M}{self.end:%M}"])
         tag = hashlib.sha1(key.encode()).hexdigest()[:6]
         return os.path.join(OUTPUT_DIR, f"tagliamento_{self.start:%Y%m%d_%H}-{self.end:%Y%m%d_%H}_{tag}.mp4")
+
+
+# La Protezione Civile fornisce gli orari in UTC; video e pagina web mostrano l'ora italiana
+LOCAL_TZ = ZoneInfo("Europe/Rome")
+
+
+def to_utc(local_time: datetime) -> datetime:
+    """Ora italiana -> ora dei dati (UTC), entrambe senza indicazione di fuso."""
+    return local_time.replace(tzinfo=LOCAL_TZ).astimezone(timezone.utc).replace(tzinfo=None)
+
+
+def to_local(data_time: datetime) -> datetime:
+    """Ora dei dati (UTC) -> ora italiana, entrambe senza indicazione di fuso."""
+    return data_time.replace(tzinfo=timezone.utc).astimezone(LOCAL_TZ).replace(tzinfo=None)
 
 
 def _no_progress(fraction: float, text: str) -> None:
@@ -486,9 +515,9 @@ def fetch_upstream_rivers_mghydro(lat=OUTLET_LAT, lon=OUTLET_LON) -> list:
 
 
 # ---------------- 4. DOWNLOAD DATI REALI PROT. CIV. FVG + CACHE ----------------
-def fetch_sensor_map(station_id: int) -> dict:
+def fetch_sensor_map(station_id: int, refresh: bool = False) -> dict:
     cache_path = os.path.join(CACHE_DIR, f"sensors_{station_id}.json")
-    if os.path.exists(cache_path):
+    if os.path.exists(cache_path) and not refresh:
         with open(cache_path, "r", encoding="utf-8") as f:
             return {int(k): v for k, v in json.load(f).items()}
     try:
@@ -503,6 +532,59 @@ def fetch_sensor_map(station_id: int) -> dict:
         return sensor_map
     except Exception:
         return {}
+
+
+def build_station_list(out_path: str = None, progress=_no_progress) -> pd.DataFrame:
+    """
+    Chiede alla Protezione Civile quali stazioni ci sono attorno al bacino e che cosa misurano,
+    e salva l'elenco in CSV (in cache/ se out_path non è indicato).
+    """
+    payload = _get_json_with_retry(f"{BASE_URL}/stations", timeout=20)
+    nearby = [
+        s for s in payload.get("stations", [])
+        if s.get("lat") is not None and s.get("lon") is not None
+        and STATIONS_LAT[0] <= float(s["lat"]) <= STATIONS_LAT[1]
+        and STATIONS_LON[0] <= float(s["lon"]) <= STATIONS_LON[1]
+    ]
+    if not nearby:
+        raise RuntimeError("La Protezione Civile non ha restituito stazioni nel rettangolo del bacino.")
+
+    old_path = stations_csv()
+    old = pd.read_csv(old_path).set_index("id", drop=False) if old_path else pd.DataFrame()
+
+    records, failed = [], []
+    for i, s in enumerate(nearby, start=1):
+        sid = int(s["id"])
+        progress(i / len(nearby), f"Sensori della stazione {i} di {len(nearby)}: {s.get('name')}")
+        names = " | ".join(fetch_sensor_map(sid, refresh=True).values())
+        time.sleep(0.05)  # evita di sovraccaricare l'API
+        if not names:
+            # Nessuna risposta: tiene la riga del vecchio elenco invece di perdere la stazione
+            failed.append(str(s.get("name")))
+            if sid in old.index:
+                records.append(old.loc[sid].to_dict())
+            continue
+        kinds = {
+            "portata": any(k in names for k in ("portata", "flow", "discharge", "mc/s")),
+            "idrometro": any(k in names for k in ("idro", "livello", "level")),
+            "pluviometro": any(k in names for k in ("pluvio", "pioggia", "rain", "prec")),
+        }
+        if any(kinds.values()):
+            records.append({"id": sid, "nome": s.get("name"), "lat": round(float(s["lat"]), 4),
+                            "lon": round(float(s["lon"]), 4), "alt_m": s.get("alt"), **kinds})
+
+    if failed:
+        print(f"[WARN] {len(failed)} stazioni senza risposta sui sensori: {', '.join(failed)}")
+    if len(failed) > len(nearby) * 0.2:
+        raise RuntimeError(f"{len(failed)} stazioni su {len(nearby)} non hanno risposto: "
+                           "elenco non salvato, riprova più tardi.")
+
+    df = pd.DataFrame(records).sort_values(["portata", "idrometro", "nome"], ascending=[False, False, True])
+    out_path = out_path or os.path.join(CACHE_DIR, STATIONS_FILE)
+    os.makedirs(os.path.dirname(out_path), exist_ok=True)
+    df.to_csv(out_path, index=False)
+    print(f"[OK] Elenco di {len(df)} stazioni salvato in {out_path}.")
+    return df
 
 
 def _day_cache_is_final(path: str, day: datetime) -> bool:
@@ -559,6 +641,14 @@ def _interp_at(target_idx, s: pd.Series, max_gap_h: float) -> np.ndarray:
     return np.where(inside | near_edge, out, np.nan)
 
 
+def download_day(station_id: int, day: datetime) -> list:
+    """Misure di una stazione in una giornata (UTC), come le fornisce la Protezione Civile."""
+    d = day.strftime("%Y-%m-%d")
+    payload = _get_json_with_retry(f"{BASE_URL}/stations/{station_id}/measures",
+                                   params={"from": f"{d} 00:00:00", "to": f"{d} 23:59:59"}, timeout=20)
+    return payload.get("measures", [])
+
+
 def fetch_station_series(station_id: int, sensor_map: dict, cfg: Settings):
     """
     Cache giornaliera: riusa tutti i giorni già salvati in cache_fvg
@@ -611,20 +701,14 @@ def fetch_station_series(station_id: int, sensor_map: dict, cfg: Settings):
                 all_measures.extend(from_legacy)
                 continue
 
-        url = f"{BASE_URL}/stations/{station_id}/measures"
-        params = {
-            "from": f"{day_str} 00:00:00",
-            "to": f"{day_str} 23:59:59",
-        }
         try:
-            payload = _get_json_with_retry(url, params=params, timeout=20)
+            day_data = download_day(station_id, day)
         except Exception as e:
             if stale_data is None:
                 raise
             print(f"\n  [WARN] Stazione {station_id}, {day_str}: aggiornamento fallito ({e}), uso la cache parziale.")
             all_measures.extend(stale_data)
             continue
-        day_data = payload.get("measures", [])
         with open(day_cache, "w", encoding="utf-8") as f:
             json.dump(day_data, f)
         all_measures.extend(day_data)
@@ -659,6 +743,7 @@ def fetch_station_series(station_id: int, sensor_map: dict, cfg: Settings):
     # Ogni valore rappresenta il proprio intervallo, quindi l'istante associato è il centro
     centers = idx + step / 2
     out = pd.DataFrame(index=centers)
+    out.attrs["last_time"] = df["time"].max()
     max_gap_steps = max(1, int(MAX_GAP_H * 60 / cfg.step_min))
 
     # Pioggia: il valore registrato all'ora T è caduto fra T-1h e T, quindi va riferito a T-30 min
@@ -689,9 +774,12 @@ def flow_correction_for(name: str, corrections: dict) -> float:
     return next((float(k) for key, k in corrections.items() if key in low), 1.0)
 
 
-def load_basin(cfg: Settings, csv_path: str = STATIONS_CSV, progress=_no_progress):
-    if not os.path.exists(csv_path):
-        raise FileNotFoundError(f"File '{csv_path}' non trovato.")
+def load_basin(cfg: Settings, csv_path: str = None, progress=_no_progress):
+    csv_path = csv_path or stations_csv()
+    if csv_path is None or not os.path.exists(csv_path):
+        print("[INFO] Elenco stazioni assente: lo creo dai dati della Protezione Civile.")
+        build_station_list(progress=progress)
+        csv_path = stations_csv()
 
     manning_cache = load_manning_cache()
     manning_ids = {int(k) for k in manning_cache.keys()}
@@ -738,19 +826,19 @@ def load_basin(cfg: Settings, csv_path: str = STATIONS_CSV, progress=_no_progres
             if not ts_df.empty:
                 if ts_df["rain_mm"].notna().sum() >= MIN_VALID_VALUES:
                     rain_records.append({
-                        "id": sid, "name": name, "lat": lat, "lon": lon,
+                        "id": sid, "name": name, "lat": lat, "lon": lon, "last_time": ts_df.attrs["last_time"],
                         "series": ts_df["rain_mm"],
                     })
                 if ts_df["flow_m3s"].notna().sum() >= MIN_VALID_VALUES:
                     k_corr = flow_correction_for(name, cfg.corrections)
                     flow_records.append({
-                        "id": sid, "name": name, "lat": lat, "lon": lon, "kind": "portata",
+                        "id": sid, "name": name, "lat": lat, "lon": lon, "last_time": ts_df.attrs["last_time"], "kind": "portata",
                         "correction": k_corr,
                         "series": ts_df["flow_m3s"] * k_corr,
                     })
                 elif ts_df["level_m"].notna().sum() >= MIN_VALID_VALUES:
                     flow_records.append({
-                        "id": sid, "name": name, "lat": lat, "lon": lon, "kind": "idrometro",
+                        "id": sid, "name": name, "lat": lat, "lon": lon, "last_time": ts_df.attrs["last_time"], "kind": "idrometro",
                         "series": ts_df["level_m"],
                     })
 
@@ -801,19 +889,11 @@ def weighted_mean(weights, values):
     return (weights[:, ok] @ values[ok]) / np.maximum(weights[:, ok].sum(axis=-1), 1e-300)
 
 
-def precompute_network_idw_weights(
-    chains,
-    st_lons,
-    st_lats,
-    cos_lat,
-    snap_tol_km=0.25,
-    smoothing_km2=4.0,
-    power=2.5,
-):
+def network_distances(chains, st_lons, st_lats, cos_lat, snap_tol_km=0.25):
     """
-    Precalcola i pesi IDW usando la distanza lungo il reticolo fluviale (in km),
+    Distanza lungo il reticolo fluviale (km) fra ogni punto dei fiumi e ogni stazione,
     così una stazione in una valle non influenza un corso d'acqua nella valle vicina.
-    Restituisce una lista di matrici W (una per chain), di shape (n_punti_chain, n_stazioni).
+    Restituisce (matrice n_punti x n_stazioni, intervallo di righe di ogni tratto).
     """
     def to_xy_km(lons, lats):
         x = (np.asarray(lons) - OUTLET_LON) * 111.32 * cos_lat
@@ -830,7 +910,7 @@ def precompute_network_idw_weights(
         idx += len(xy)
 
     if idx == 0:
-        return [np.zeros((len(c), len(st_lons))) for c in chains]
+        return np.zeros((0, len(st_lons))), chain_ranges
 
     pts_xy = np.vstack(all_pts_xy)
     n_nodes = len(pts_xy)
@@ -867,11 +947,15 @@ def precompute_network_idw_weights(
         dist_eucl = np.hypot(dx, dy)
         dist_net = np.where(np.isfinite(dist_net), dist_net, dist_eucl * 3.0)
 
-    # Pesi IDW lungo la rete: shape (n_nodi, n_stazioni)
-    weights_all = 1.0 / ((dist_net.T ** 2) + smoothing_km2) ** (power / 2.0)
-    weights_all /= np.maximum(weights_all.sum(axis=1, keepdims=True), 1e-12)
+    return dist_net.T, chain_ranges
 
-    return [weights_all[start:end] for start, end in chain_ranges]
+
+def precompute_network_idw_weights(chains, st_lons, st_lats, cos_lat, snap_tol_km=0.25, smoothing_km2=4.0, power=2.5):
+    """Pesi IDW lungo la rete: una matrice (n_punti, n_stazioni) per ogni tratto, con righe che sommano a 1."""
+    dist, chain_ranges = network_distances(chains, st_lons, st_lats, cos_lat, snap_tol_km)
+    w = 1.0 / ((dist ** 2) + smoothing_km2) ** (power / 2.0)
+    w /= np.maximum(w.sum(axis=1, keepdims=True), 1e-12)
+    return [w[start:end] for start, end in chain_ranges]
 
 
 def basin_mean_rain(LON, LAT, basin_rings, st_lons, st_lats, rain_mat):
@@ -883,39 +967,11 @@ def basin_mean_rain(LON, LAT, basin_rings, st_lons, st_lats, rain_mat):
     return np.array([weighted_mean(w, rain_mat[:, j]).mean() for j in range(rain_mat.shape[1])])
 
 
-# ---------------- 5. RENDERING 3D ----------------
-def render_basin_3d(times, rain_records, flow_records, cfg: Settings, progress=_no_progress):
-    """Genera il video e restituisce (percorso del file, tabella delle stazioni di portata usate)."""
-    LON, LAT, Z_full = fetch_dem_grid(RENDER_RES)
-    fvg_rings = fetch_region_boundary()
-    fvg_mask = build_region_mask(LON, LAT, fvg_rings)
-
-    # Maschera la superficie 3D con la forma reale del Friuli-Venezia Giulia
-    Z_display = np.where(fvg_mask, Z_full, np.nan)
-
-    # Poligono esatto del bacino idrografico
-    basin_rings = fetch_watershed_boundary(OUTLET_LAT, OUTLET_LON)
-
-    # Tagliamento (solo se già in cache, evita warning Overpass) + rete completa mghydro
-    tag_chains = []
-    if os.path.exists(geo_file("river_chains_tagliamento.json")):
-        tag_chains = fetch_river_chains("Tagliamento", "45.60,12.45,46.50,13.25")
-    tributary_chains = fetch_upstream_rivers_mghydro(OUTLET_LAT, OUTLET_LON)
-
-    # Altezza unica per Tagliamento e affluenti, comparabile all'orografia reale
-    WALL_MAX_HEIGHT = float(np.nanmax(Z_display)) * 2.5
-
-    # Base della parete campionata su Z_full così non ci sono buchi vicino al confine
-    tag_z_list = [sample_elevation(LON, LAT, Z_full, c[:, 0], c[:, 1]) + 15.0 for c in tag_chains]
-    trib_z_list = [sample_elevation(LON, LAT, Z_full, c[:, 0], c[:, 1]) + 15.0 for c in tributary_chains]
-
-    fine_times, fine_rain = interpolate_records(times, rain_records, cfg.total_frames)
-    _, fine_flow = interpolate_records(times, flow_records, cfg.total_frames)
-
-    r_lons = np.array([r["lon"] for r in fine_rain])
-    r_lats = np.array([r["lat"] for r in fine_rain])
-    r_mat = np.array([r["vals"] for r in fine_rain])
-
+def select_flow_stations(flow_recs, basin_rings):
+    """
+    Sceglie le stazioni del bacino con portata misurata o stimabile (campo "vals") e le ordina da monte a valle.
+    Restituisce (stazioni, distanze in km da Latisana).
+    """
     # Filtra stazioni con portata reale (m³/s) o idrometro con parametri Manning in cache dentro il bacino
     def _in_basin_or_outlet(lon, lat, rings, outlet_tol_deg=0.03):
         inside = any(Path(r[:, :2]).contains_point((lon, lat)) for r in rings if len(r) >= 3)
@@ -923,14 +979,14 @@ def render_basin_3d(times, rain_records, flow_records, cfg: Settings, progress=_
         return inside or near_outlet
 
     manning_cache = load_manning_cache()
-    direct_recs = [f for f in fine_flow if f["kind"] == "portata"]
+    direct_recs = [f for f in flow_recs if f["kind"] == "portata"]
 
     def _km_between(a, b):
         return math.hypot((a["lon"] - b["lon"]) * 111.32 * math.cos(math.radians(a["lat"])),
                           (a["lat"] - b["lat"]) * 111.32)
 
     real_flow_recs = []
-    for f in fine_flow:
+    for f in flow_recs:
         if not _in_basin_or_outlet(f["lon"], f["lat"], basin_rings):
             continue
 
@@ -982,6 +1038,45 @@ def render_basin_3d(times, rain_records, flow_records, cfg: Settings, progress=_
     order = np.argsort(-st_dist_km)
     real_flow_recs = [real_flow_recs[i] for i in order]
     st_dist_sorted = st_dist_km[order]
+
+    return real_flow_recs, st_dist_sorted
+
+
+# ---------------- 5. RENDERING 3D ----------------
+def render_basin_3d(times, rain_records, flow_records, cfg: Settings, progress=_no_progress):
+    """Genera il video e restituisce (percorso del file, tabella delle stazioni di portata usate)."""
+    LON, LAT, Z_full = fetch_dem_grid(RENDER_RES)
+    fvg_rings = fetch_region_boundary()
+    fvg_mask = build_region_mask(LON, LAT, fvg_rings)
+
+    # Maschera la superficie 3D con la forma reale del Friuli-Venezia Giulia
+    Z_display = np.where(fvg_mask, Z_full, np.nan)
+
+    # Poligono esatto del bacino idrografico
+    basin_rings = fetch_watershed_boundary(OUTLET_LAT, OUTLET_LON)
+
+    # Tagliamento (solo se già in cache, evita warning Overpass) + rete completa mghydro
+    tag_chains = []
+    if os.path.exists(geo_file("river_chains_tagliamento.json")):
+        tag_chains = fetch_river_chains("Tagliamento", "45.60,12.45,46.50,13.25")
+    tributary_chains = fetch_upstream_rivers_mghydro(OUTLET_LAT, OUTLET_LON)
+
+    # Altezza unica per Tagliamento e affluenti, comparabile all'orografia reale
+    WALL_MAX_HEIGHT = float(np.nanmax(Z_display)) * 2.5
+
+    # Base della parete campionata su Z_full così non ci sono buchi vicino al confine
+    tag_z_list = [sample_elevation(LON, LAT, Z_full, c[:, 0], c[:, 1]) + 15.0 for c in tag_chains]
+    trib_z_list = [sample_elevation(LON, LAT, Z_full, c[:, 0], c[:, 1]) + 15.0 for c in tributary_chains]
+
+    fine_times, fine_rain = interpolate_records(times, rain_records, cfg.total_frames)
+    _, fine_flow = interpolate_records(times, flow_records, cfg.total_frames)
+
+    r_lons = np.array([r["lon"] for r in fine_rain])
+    r_lats = np.array([r["lat"] for r in fine_rain])
+    r_mat = np.array([r["vals"] for r in fine_rain])
+
+    real_flow_recs, st_dist_sorted = select_flow_stations(fine_flow, basin_rings)
+    cos_lat = math.cos(math.radians(OUTLET_LAT))
 
     hydro_ref = real_flow_recs
     ref_label = "m³/s"
@@ -1187,6 +1282,8 @@ def render_basin_3d(times, rain_records, flow_records, cfg: Settings, progress=_
 
     cursor = ax_hydro.axvline(0, color="#e7e1d4", lw=1.6, linestyle="--", alpha=0.9, zorder=6)
 
+    fig.text(0.5, 0.014, "© Noi Siamo Tagliamento · noisiamotagliamento.it",
+             color="#aeb9d3", fontsize=9.5, ha="center", va="bottom")
     title_txt = fig.text(
         TITLE_POS[0], TITLE_POS[1], "",
         color="#f4f1ea", fontsize=TITLE_FONTSIZE, fontweight="bold", va="top", ha="center"
@@ -1277,8 +1374,7 @@ def render_basin_3d(times, rain_records, flow_records, cfg: Settings, progress=_
         ax3d.view_init(elev=35.0 - 5.0 * np.sin(progress * np.pi), azim=-76.0 - 42.0 * progress)
         cursor.set_xdata([frame_idx, frame_idx])
 
-        ts = fine_times[frame_idx]
-        ts_str = ts.strftime("%d/%m/%Y %H:%M") if hasattr(ts, "strftime") else str(ts)
+        ts_str = to_local(fine_times[frame_idx]).strftime("%d/%m/%Y %H:%M")
         subtitle_txt.set_text(
             f"{ts_str}\nPluviometri: {len(fine_rain)} (media {avg_rain_series[frame_idx]:.1f} mm/h)\n"
             f"{main_ref['name']}: {main_ref['vals'][frame_idx]:.1f} {ref_label} (scala max {flow_vmax:.0f} m³/s)"

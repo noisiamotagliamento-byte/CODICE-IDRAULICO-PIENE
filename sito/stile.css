@@ -1,0 +1,71 @@
+@font-face{font-family:"PT Sans";src:url(font/pt-sans-latin-400-normal.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"PT Sans";src:url(font/pt-sans-latin-700-normal.woff2) format("woff2");font-weight:700;font-display:swap}
+:root{--fondo:#2c3545;--piano:#364154;--linea:#4a5870;--testo:#e7e1d4;--tenue:#b3bdd2;--cielo:#b8e0f2;--blu:#3563c8;--scuro:#1b2433}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fondo);color:var(--testo);font:16px/1.5 "PT Sans",system-ui,sans-serif}
+a{color:var(--cielo)}
+button,select{font:inherit;color:var(--testo);background:var(--piano);border:1px solid var(--linea);border-radius:6px;padding:7px 12px;min-height:40px;cursor:pointer}
+button:hover,select:hover{border-color:var(--cielo)}
+:focus-visible{outline:3px solid var(--cielo);outline-offset:2px}
+
+header{display:flex;align-items:flex-start;gap:22px;padding:16px max(20px,calc((100vw - 1280px)/2)) 0;min-height:226px;color:var(--scuro);background:#b8e0f2 url(img/intestazione.svg) center bottom/cover no-repeat}
+.logo img{display:block;width:auto;height:176px}
+header>div{flex:1;padding-top:12px}
+h1{margin:0;font-size:clamp(2rem,4.6vw,3.3rem);line-height:1.05;letter-spacing:-.01em}
+header p{margin:6px 0 0;font-size:clamp(1rem,1.7vw,1.25rem)}
+.sito{margin-top:14px;padding:7px 14px;border-radius:6px;background:var(--scuro);color:#fff;text-decoration:none;font-weight:700}
+.sito:hover{background:var(--blu)}
+
+main{max-width:1280px;margin:0 auto;padding:18px 20px 8px;display:grid;gap:14px 26px;grid-template-columns:minmax(0,1fr) 400px;grid-template-areas:"scena stazioni" "tempo stazioni" "grafico stazioni"}
+.scena{grid-area:scena;position:relative;height:min(58vh,560px);min-height:360px}
+#tela{position:absolute;inset:0}
+#tela canvas{display:block;touch-action:pan-y;cursor:grab}
+#tela canvas:active{cursor:grabbing}
+.sopra{position:absolute;left:0;top:0;pointer-events:none}
+.sopra label{display:block;font-size:.85rem;color:var(--tenue)}
+.sopra select{pointer-events:auto;max-width:min(320px,80vw)}
+#stato{margin:8px 0 0;font-size:.92rem;color:var(--tenue);max-width:300px}
+#stato.avviso{color:#f0b48a}
+#vista{position:absolute;right:0;top:0}
+.legenda{position:absolute;right:0;bottom:0;width:230px;font-size:.8rem;color:var(--tenue)}
+.legenda i{display:block;height:9px;margin:3px 0 2px;border-radius:2px;background:linear-gradient(90deg,#00bfff,#0055ff 20%,#00cc00 40%,#ffee00 60%,#ee0000 80%,#8b0000 90%,#9c00a3)}
+.legenda b{display:flex;justify-content:space-between;font-weight:400}.legenda s{text-decoration:none}
+.nome{position:absolute;left:0;top:0;padding:1px 7px;border-radius:4px;background:rgba(27,36,51,.86);font-size:.82rem;white-space:nowrap;pointer-events:none;will-change:transform}
+.nome b{color:#fff}
+
+.tempo{grid-area:tempo;display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+#play{width:50px;height:50px;padding:0;border-radius:50%;border:0;background:var(--cielo);color:var(--scuro);display:grid;place-items:center}
+#play:hover{background:#fff}#play path{fill:currentColor}
+.tempo div{display:flex;flex-direction:column;line-height:1.2}
+.tempo strong{font-size:1.7rem;font-variant-numeric:tabular-nums}
+.ora{min-width:190px}.tempo span{color:var(--tenue);font-size:.92rem}
+#copia{margin-left:auto}
+
+.grafico{grid-area:grafico}
+#grafico{display:block;width:100%;height:270px;touch-action:pan-y;cursor:ew-resize}
+#cursore{display:block;margin:2px 0 0;height:30px;accent-color:var(--cielo);cursor:pointer}
+
+.stazioni{grid-area:stazioni}
+h2{margin:0 0 8px;font-size:1.25rem}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th{font-weight:400;font-size:.85rem;color:var(--tenue);text-align:right;vertical-align:bottom;padding:4px 6px}
+th:first-child,td:first-child{text-align:left;padding-left:0}
+td{text-align:right;padding:0 6px;border-top:1px solid var(--linea);white-space:nowrap}
+td button{all:unset;display:flex;align-items:center;gap:9px;width:100%;padding:8px 0;cursor:pointer;white-space:normal;line-height:1.25}
+td button:focus-visible{outline:3px solid var(--cielo)}
+td i{flex:none;width:18px;height:0;border-top:3px solid}
+td.stima i{border-top-style:dashed;border-top-width:2px}
+td small{color:var(--tenue)}
+tr.scelta{background:var(--piano)}tr.scelta td{font-weight:700}
+.note{font-size:.88rem;color:var(--tenue);margin:10px 0 0}
+
+footer{max-width:1280px;margin:18px auto 0;padding:16px 20px 30px;border-top:1px solid var(--linea);font-size:.88rem;color:var(--tenue)}
+footer p{margin:0 0 7px;max-width:100ch}footer strong{color:var(--testo)}
+.diritti{color:var(--testo);font-size:1rem;margin-top:14px}
+
+@media(max-width:980px){main{grid-template-columns:minmax(0,1fr);grid-template-areas:"scena" "tempo" "grafico" "stazioni"}}
+@media(max-width:620px){
+ header{gap:12px;min-height:200px;flex-wrap:wrap}.logo img{height:118px}header>div{padding-top:6px;flex:1 1 180px}.sito{display:none}
+ main{padding:14px 14px 8px}.scena{height:470px}.legenda{width:190px}#vista{top:auto;bottom:0;left:0;right:auto}
+ footer{padding:16px 14px 30px}.tempo{gap:14px}.tempo strong{font-size:1.35rem}.ora{min-width:150px}#copia{margin-left:0;width:100%}#grafico{height:230px}
+}

@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Piene del Tagliamento – Noi Siamo Tagliamento</title>
+<meta name="description" content="Pioggia e portate nel bacino del Tagliamento, ora per ora, dai dati della Protezione Civile FVG.">
+<meta name="author" content="Noi Siamo Tagliamento">
+<link rel="icon" href="img/favicon.png">
+<link rel="stylesheet" href="stile.css">
+</head>
+<body>
+<header>
+  <a class="logo" href="https://www.noisiamotagliamento.it/"><img src="img/logo-scuro.png" alt="Noi Siamo Tagliamento, ridare spazio ai fiumi" width="402" height="420"></a>
+  <div>
+    <h1>Piene del Tagliamento</h1>
+    <p>Pioggia e portate, ora per ora</p>
+  </div>
+  <a class="sito" href="https://www.noisiamotagliamento.it/">noisiamotagliamento.it</a>
+</header>
+
+<main>
+  <section class="scena" aria-label="Mappa 3D del bacino">
+    <div id="tela"></div>
+    <div class="sopra">
+      <label for="evento">Periodo</label>
+      <select id="evento"><option value="">Ultime 48 ore</option></select>
+      <p id="stato" role="status">Caricamento dei dati…</p>
+    </div>
+    <button id="vista" type="button">Vista iniziale</button>
+    <div class="legenda" aria-hidden="true"><span>Pioggia (mm/h)</span><i></i><b><s>1</s><s>3</s><s>8</s><s>30</s><s>60</s><s>100</s></b></div>
+  </section>
+
+  <section class="tempo" aria-label="Momento visualizzato">
+    <button id="play" type="button" aria-label="Avvia l'animazione"><svg viewBox="0 0 24 24" width="22" height="22"><path id="icona" d="M7 4l13 8-13 8z"/></svg></button>
+    <div class="ora"><strong id="ora">–</strong><span id="giorno"></span></div>
+    <div class="pioggia"><strong id="pioggia">–</strong><span>pioggia media nel bacino</span></div>
+    <button id="copia" type="button">Copia il link a questo momento</button>
+  </section>
+
+  <section class="grafico" aria-label="Portate e pioggia nel periodo">
+    <canvas id="grafico"></canvas>
+    <input id="cursore" type="range" min="0" max="1" step="1" value="0" aria-label="Scegli il momento">
+  </section>
+
+  <section class="stazioni">
+    <h2>Portate da monte a valle</h2>
+    <table>
+      <thead><tr><th>Stazione</th><th>In quel momento</th><th>Massimo del periodo</th></tr></thead>
+      <tbody id="righe"></tbody>
+    </table>
+    <p class="note" id="nota"></p>
+  </section>
+</main>
+
+<footer>
+  <p><strong>Non è uno strumento di allerta.</strong> I dati non sono validati. Per le allerte valgono solo i canali della <a href="https://www.protezionecivile.fvg.it/">Protezione Civile FVG</a>.</p>
+  <p>Le portate con la dicitura “stima” sono ricavate dal livello del fiume. L'altezza delle pareti azzurre è interpolata fra le stazioni: nei tratti senza misura è illustrativa.</p>
+  <p>Dati: Protezione Civile FVG. Bacino e fiumi: mghydro.com, MERIT Hydro. Confini: © OpenStreetMap contributors. Rilievo: Terrain Tiles.</p>
+  <p class="diritti">© <span id="anno">2026</span> <a href="https://www.noisiamotagliamento.it/">Noi Siamo Tagliamento</a> – ridare spazio ai fiumi. Tutti i diritti riservati.</p>
+</footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>
