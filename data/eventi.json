@@ -1,0 +1,6 @@
+{
+  "soglia": { "stazione": "venzone", "portata_m3s": 1000 },
+  "eventi": [
+    { "nome": "Piena del 20-21 dicembre 2026", "inizio": "2026-12-19 17:00", "fine": "2026-12-22 00:00" }
+  ]
+}
